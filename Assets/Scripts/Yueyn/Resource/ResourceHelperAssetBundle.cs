@@ -100,6 +100,7 @@ namespace Yueyn.Resource
             T asset = _loader.LoadAsset<T>(bundleName, assetName);
             if (asset == null)
             {
+                _loader.UnloadBundle(bundleName);
                 Debug.LogError($"[ResourceHelperAssetBundle] Failed to load asset: {assetName} from bundle: {bundleName}");
             }
 
@@ -157,6 +158,7 @@ namespace Yueyn.Resource
 
             if (asset == null)
             {
+                _loader.UnloadBundle(bundleName);
                 onLoadFailed?.Invoke($"Failed to load asset: {assetName} from bundle: {bundleName}");
                 yield break;
             }

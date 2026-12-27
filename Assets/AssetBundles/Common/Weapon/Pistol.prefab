@@ -357,16 +357,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Archetype: 0
   AmmoType: 0
-  Damage: 100
-  FireInterval: 0.1
+  Damage: 50
+  FireInterval: 0.28
   ShotgunPelletCount: 8
   ShotgunSpreadAngle: 15
   ChargeMaxTime: 2
   ChargeMaxDamageMult: 3
   SpreadBase: 0
   SpreadMoving: 5
-  MagazineCapacity: 30
-  ReloadTime: 2
+  MagazineCapacity: 12
+  ReloadTime: 1.2
   MaxHeat: 100
   HeatPerShot: 10
   HeatCoolRate: 20

@@ -2,90 +2,76 @@ using System.Collections.Generic;
 using GenBall.Event;
 using GenBall.Event.Generated;
 using Yueyn.Event;
+using Yueyn.Resource;
 
 namespace GenBall.BattleSystem.Weapons.Accessory
 {
     public class EvolutionSystem : IEvolutionSystem
     {
-        public int MaxEvolutionLevel { get; private set; } = 4;
+        private EvolutionConfig _config;
+        private int _level;
 
+        public int MaxEvolutionLevel => _config?.stageConfigs?.Count ?? 0;
+        public int KillPoints { get; private set; }
+        public EvolutionStageConfig CurrentStage => Stage(_level);
+        public EvolutionStageConfig NextStage => Stage(_level + 1);
+        public bool CanEvolve => NextStage != null && KillPoints >= NextStage.needKillPoints;
+
+        // Levels are one-based in the HUD and the loadout API.
         public int CurrentEvolutionLevel
         {
-            get=>_currentEvolutionLevel;
+            get => _level;
             set
             {
-                _currentEvolutionLevel = value;
-                CEventRouter.Instance.Fire(GlobalEventIds.Weapon_Level, _currentEvolutionLevel);
-            }
-        }
-        private int _currentEvolutionLevel;
-        public int KillPoints{
-            get=>_killPoints;
-            private set
-            {
-                _killPoints = value;
-                CEventRouter.Instance.Fire(GlobalEventIds.Player_KillPoints, _killPoints);
+                if (Stage(value) == null || _level == value) return;
+                _level = value;
+                CEventRouter.Instance.Fire(GlobalEventIds.Weapon_Level, value);
+                CEventRouter.Instance.FireNow((int)GlobalEventId.LevelChanged, value);
             }
         }
 
-        private int _killPoints;
-        public bool CanEvolve
-        {
-            get
-            {
-                if(CurrentEvolutionLevel+1>MaxEvolutionLevel) return false;
-                if(CurrentEvolutionLevel+2>_config.stageConfigs.Count) return false;
-                return KillPoints >= _config.stageConfigs[CurrentEvolutionLevel+1].needKillPoints;
-            }
-        }
-        private EvolutionConfig _config;
-        private readonly List<EquipInfo>  _equipInfos=new()
-        {
-            new EquipInfo()
-            {
-                WeaponId = WeaponId.Pistol,
-                Accessories = new List<AccessoryId>()
-                {
-                    AccessoryId.BulletDamageUp,
-                }
-            }
-        };
+        private EvolutionStageConfig Stage(int level) =>
+            level >= 1 && level <= MaxEvolutionLevel ? _config.stageConfigs[level - 1] : null;
 
-        private readonly EquipInfo _defaultEquipInfo=new EquipInfo{WeaponId = WeaponId.Pistol};
-        public EquipInfo GetEquipInfo(int level)
-        {
-            if(level<1||level>_equipInfos.Count) return _defaultEquipInfo;
-            return _equipInfos[level-1];
-        }
-        
+        public EquipInfo GetEquipInfo(int level) =>
+            new EquipInfo { WeaponId = Stage(level)?.weaponId ?? WeaponId.Pistol };
+
+        private const string ConfigPath = "Assets/AssetBundles/Config/EvolutionConfig.asset";
+
         public void Init()
         {
-            #if UNITY_EDITOR
-            _config = EvolutionConfigProvider.GetOrCreateConfig();
-            #else
-            _config=new EvolutionConfig();
-            #endif
+            _config = CResourceManager.Instance.LoadSync<EvolutionConfig>(ConfigPath);
+            ResetProgress();
+        }
+
+        public void ResetProgress()
+        {
             KillPoints = 0;
-            CurrentEvolutionLevel = 0;
+            _level = 1;
+            CEventRouter.Instance.Fire(GlobalEventIds.Player_KillPoints, 0);
+            CEventRouter.Instance.Fire(GlobalEventIds.Weapon_Level, _level);
+            CEventRouter.Instance.FireNow((int)GlobalEventId.KillPointsChanged, 0);
+            CEventRouter.Instance.FireNow((int)GlobalEventId.LevelChanged, _level);
         }
 
         public void AddKillPoints(int points)
         {
             if (points <= 0) return;
             KillPoints += points;
-            // Also fire the int-based event for MainHudFormLogic (new HUD)
+            CEventRouter.Instance.Fire(GlobalEventIds.Player_KillPoints, KillPoints);
             CEventRouter.Instance.FireNow((int)GlobalEventId.KillPointsChanged, KillPoints);
         }
 
         public void UnInit()
         {
-
+            if (_config) CResourceManager.Instance.Unload(ConfigPath);
+            _config = null;
         }
     }
 
     public class EquipInfo
     {
         public WeaponId WeaponId;
-        public List<AccessoryId> Accessories;
+        public List<AccessoryId> Accessories = new();
     }
 }

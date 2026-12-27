@@ -9,6 +9,8 @@ namespace GenBall.BattleSystem.Weapons
     public enum WeaponId
     {
         Pistol,
+        Rifle,
+        PulseCannon,
     }
 
     [Obsolete]

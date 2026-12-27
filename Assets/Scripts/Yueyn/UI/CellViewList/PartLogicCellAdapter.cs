@@ -14,9 +14,10 @@ namespace Yueyn.UI
         /// <summary>适配器创建的 PartLogic 实例（OnCreate 后可用）</summary>
         public BusinessPartLogic CreatedLogic { get; private set; }
 
-        void ICellView.OnCreate()
+        void ICellView.OnCreate() => CreateLogic(GetComponent<PartViewBase>());
+
+        protected void CreateLogic(PartViewBase view)
         {
-            var view = GetComponent<PartViewBase>();
             if (view == null)
             {
                 Debug.LogWarning($"[PartLogicCellAdapter] No PartViewBase on {gameObject.name}");

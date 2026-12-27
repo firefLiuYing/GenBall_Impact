@@ -16,6 +16,7 @@ namespace GenBall.Event
         LoadingComplete = 6,
         SceneReady = 7,
         InGameUIReady = 8,
+        TrialStatusChanged = 9,
 
         // === Player (1000-1999) ===
         HealthChanged = 1000,
@@ -24,6 +25,21 @@ namespace GenBall.Event
         KillPointsChanged = 1003,
         DataPointsChanged = 1004,
         PositionChanged = 1005,
+
+        /// <summary>玩家在存档点休息后触发（D-3e）。订阅方：战斗状态重置（D-3g）</summary>
+        PlayerRested = 1060,
+
+        /// <summary>进入交互模式，玩家输入被锁定（D-3e）</summary>
+        InputLocked = 1061,
+
+        /// <summary>退出交互模式，恢复玩家所有输入（D-3e）</summary>
+        InputUnlocked = 1062,
+
+        /// <summary>玩家到达交互位、站定（D-3e）。订阅方：呼吸动画、摄像机微动</summary>
+        InteractionReady = 1063,
+
+        /// <summary>全息 UI 展开动画完成（D-3e）。订阅方：UI 就绪回调</summary>
+        BonfireUIReady = 1064,
 
         // === Input (2000-2999) ===
         MoveInput = 2000,

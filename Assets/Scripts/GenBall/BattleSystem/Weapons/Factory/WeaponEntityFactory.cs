@@ -23,8 +23,8 @@ namespace GenBall.BattleSystem.Weapons.Factory
         public static BattleEntity Create(WeaponId weaponId, Transform parent)
         {
             var path = $"{PrefabPath}{weaponId}.prefab";
-            var prefab = CResourceManager.Instance.LoadSync<GameObject>(path);
-            if (prefab == null)
+            var prefab = CResourceManager.Instance.LoadForScene<GameObject>(path);
+            if (prefab == null || !prefab.TryGetComponent<WeaponAssembly>(out _))
             {
                 Debug.LogError($"[WeaponEntityFactory] Failed to load prefab: {path}");
                 return null;

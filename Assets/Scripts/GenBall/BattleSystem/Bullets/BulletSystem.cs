@@ -3,6 +3,7 @@ using GenBall.BattleSystem.Buff;
 using GenBall.Framework.Config;
 using JetBrains.Annotations;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Yueyn.Base.ReferencePool;
 using Yueyn.Main;
 
@@ -16,21 +17,26 @@ namespace GenBall.BattleSystem.Bullets
     {
         private const int PoolCapacity = 200;
         private Stack<BulletInstance> _bulletPool;
-        private readonly Dictionary<string, GameObject> _visualPrefabs = new();
-        private readonly Queue<BulletVisual> _visualPool = new();
+        private readonly Dictionary<int, BulletInstance> _active = new();
+        private readonly Dictionary<(Scene scene, GameObject prefab), Stack<BulletVisual>> _visuals = new();
+        public int ActiveCount => _active.Count;
 
         public void Init()
         {
+            if (_bulletPool != null) return;
             _bulletPool = new Stack<BulletInstance>(PoolCapacity);
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
             Debug.Log("[BulletSystem] Initialized bullet pool");
         }
 
         public void UnInit()
         {
-            _bulletPool?.Clear();
+            SceneManager.sceneUnloaded -= OnSceneUnloaded;
+            foreach (var shot in new List<BulletInstance>(_active.Values)) shot.Recycle();
+            foreach (var pool in _visuals.Values)
+                foreach (var visual in pool) DestroyVisual(visual);
+            _visuals.Clear();
             _bulletPool = null;
-            _visualPrefabs.Clear();
-            _visualPool.Clear();
         }
 
         // ======== New API ========
@@ -56,16 +62,11 @@ namespace GenBall.BattleSystem.Bullets
                 bullet = new BulletInstance();
 
             // Get or create BulletVisual
-            var visual = GetVisual(config.VisualPrefab, fireParams.VisualOrigin);
-            if (visual == null)
-            {
-                Debug.LogError($"[BulletSystem] Failed to get BulletVisual for config '{fireParams.ConfigId}'");
-                ReturnToPool(bullet);
-                return;
-            }
+            var visual = GetVisual(SceneManager.GetActiveScene(), config.VisualPrefab, fireParams.VisualOrigin);
 
             // Initialize bullet with return-to-pool callback
             bullet.Init(fireParams, config, visual, ReturnToPool);
+            _active.Add(bullet.Id, bullet);
 
             // Fire buff callbacks on source
             var sourceBuffContainer = fireParams.Source?.GetComponent<IBuffContainer>();
@@ -92,14 +93,21 @@ namespace GenBall.BattleSystem.Bullets
 
         public void RecycleBullet(int bulletId)
         {
-            // Bullets self-recycle via BulletInstance.Recycle() which calls the return-to-pool callback.
-            // This method is provided for external systems that need to force-recycle a bullet.
-            // For now, the primary recycling path is bullet self-recycling in LogicUpdate.
+            if (_active.TryGetValue(bulletId, out var shot)) shot.Recycle();
         }
 
         private void ReturnToPool(BulletInstance bullet)
         {
-            if (bullet != null && _bulletPool != null && _bulletPool.Count < PoolCapacity)
+            if (!_active.Remove(bullet.Id)) return;
+            if (bullet.Visual)
+            {
+                var key = (bullet.Scene, bullet.Config.VisualPrefab);
+                if (!_visuals.TryGetValue(key, out var pool))
+                    _visuals.Add(key, pool = new Stack<BulletVisual>());
+                if (pool.Count < PoolCapacity) pool.Push(bullet.Visual);
+                else DestroyVisual(bullet.Visual);
+            }
+            if (_bulletPool != null && _bulletPool.Count < PoolCapacity)
             {
                 _bulletPool.Push(bullet);
             }
@@ -159,56 +167,41 @@ namespace GenBall.BattleSystem.Bullets
                 Object.Destroy(bulletState.gameObject);
         }
 
-        // ======== Visual pooling ========
-
-        private BulletVisual GetVisual(GameObject visualPrefab, Vector3 position)
+        // Visuals from a different prefab or additive scene cannot be reused here.
+        private BulletVisual GetVisual(Scene scene, GameObject prefab, Vector3 position)
         {
-            if (visualPrefab == null)
+            if (!prefab) return null; // Logic-only bullets need no empty GameObject.
+            if (_visuals.TryGetValue((scene, prefab), out var pool))
             {
-                // No visual prefab configured — create an empty visual
-                return CreateEmptyVisual(position);
-            }
-
-            // Try to get from pool
-            if (_visualPool.Count > 0)
-            {
-                var visual = _visualPool.Dequeue();
-                if (visual != null)
+                while (pool.Count > 0)
                 {
-                    visual.transform.position = position;
+                    var visual = pool.Pop();
+                    if (!visual) continue;
+                    visual.transform.SetPositionAndRotation(position, Quaternion.identity);
                     visual.OnPoolSpawn();
                     return visual;
                 }
             }
-
-            // Instantiate new
-            var go = Object.Instantiate(visualPrefab, position, Quaternion.identity);
-            var bulletVisual = go.GetComponent<BulletVisual>();
-            if (bulletVisual == null)
-            {
-                bulletVisual = go.AddComponent<BulletVisual>();
-            }
-            return bulletVisual;
+            var go = Object.Instantiate(prefab, position, Quaternion.identity);
+            return go.GetComponent<BulletVisual>() ?? go.AddComponent<BulletVisual>();
         }
 
-        private BulletVisual CreateEmptyVisual(Vector3 position)
+        private void OnSceneUnloaded(Scene scene)
         {
-            var go = new GameObject("BulletVisual_Empty");
-            go.transform.position = position;
-            var visual = go.AddComponent<BulletVisual>();
-            return visual;
+            // Unity has destroyed the views, but the pure C# updates still need removal.
+            foreach (var shot in new List<BulletInstance>(_active.Values))
+                if (shot.Scene == scene) shot.Recycle();
+            foreach (var key in new List<(Scene scene, GameObject prefab)>(_visuals.Keys))
+                if (key.scene == scene) _visuals.Remove(key);
         }
 
-        /// <summary>
-        /// Return a BulletVisual to the pool. Called by BulletInstance when recycling.
-        /// </summary>
-        public void ReturnVisual(BulletVisual visual)
+        private static void DestroyVisual(BulletVisual visual)
         {
-            if (visual != null)
-            {
-                visual.OnRecycle();
-                _visualPool.Enqueue(visual);
-            }
+            if (!visual) return;
+#if UNITY_EDITOR
+            if (!Application.isPlaying) { Object.DestroyImmediate(visual.gameObject); return; }
+#endif
+            Object.Destroy(visual.gameObject);
         }
     }
 

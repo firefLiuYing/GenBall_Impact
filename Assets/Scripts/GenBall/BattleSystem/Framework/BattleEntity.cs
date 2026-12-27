@@ -28,23 +28,47 @@ namespace GenBall.BattleSystem.Framework
             RegisterByType(typeof(TInterface), component);
         }
 
-        private readonly HashSet<object> _registeredUpdaters = new();
+        // Keep registration order on reactivation. A component may also be registered
+        // under one or more interfaces, but must only tick once.
+        private readonly List<object> _updaters = new();
+        private IEntityUpdateSystem _updates;
+
         private void RegisterByType(Type type, object component)
         {
+            if (_components.TryGetValue(type, out var previous) && ReferenceEquals(previous, component))
+                return;
             _components[type] = component;
+            if (previous != null && !_components.ContainsValue(previous) && _updaters.Remove(previous))
+                Detach(previous);
 
-            // Only register update interfaces once per component instance
-            if (_registeredUpdaters.Add(component))
-            {
-                var updateSystem = SystemRepository.Instance.GetSystem<IEntityUpdateSystem>();
-                if (updateSystem != null)
-                {
-                    if (component is IEntityFrameUpdate frameUpd)
-                        updateSystem.AddFrameUpdate(frameUpd);
-                    if (component is IEntityLogicUpdate logicUpd)
-                        updateSystem.AddLogicUpdate(logicUpd);
-                }
-            }
+            if (component is not IEntityFrameUpdate && component is not IEntityLogicUpdate) return;
+            if (_updaters.Contains(component)) return;
+            _updaters.Add(component);
+            if (isActiveAndEnabled) Attach(component);
+        }
+
+        private void Attach(object component)
+        {
+            _updates ??= SystemRepository.Instance.GetSystem<IEntityUpdateSystem>();
+            if (component is IEntityFrameUpdate frame) _updates?.AddFrameUpdate(frame);
+            if (component is IEntityLogicUpdate logic) _updates?.AddLogicUpdate(logic);
+        }
+
+        private void Detach(object component)
+        {
+            if (component is IEntityFrameUpdate frame) _updates?.RemoveFrameUpdate(frame);
+            if (component is IEntityLogicUpdate logic) _updates?.RemoveLogicUpdate(logic);
+        }
+
+        private void OnEnable()
+        {
+            foreach (var component in _updaters) Attach(component);
+        }
+
+        private void OnDisable()
+        {
+            foreach (var component in _updaters) Detach(component);
+            _updates = null;
         }
 
         /// <summary>Get a registered component by type. Returns null if not found.</summary>
@@ -74,21 +98,15 @@ namespace GenBall.BattleSystem.Framework
 
         private void OnDestroy()
         {
-            // Clean up any decision layer FSM before removing update registrations
+            // OnDisable already detached the updates.
             if (_components.TryGetValue(typeof(EnemyDecisionLayer), out var layer) && layer is EnemyDecisionLayer decisionLayer)
                 decisionLayer.Cleanup();
 
-            var updateSystem = SystemRepository.Instance.GetSystem<IEntityUpdateSystem>();
-            if (updateSystem != null)
-            {
-                foreach (var kvp in _components)
-                {
-                    if (kvp.Value is IEntityFrameUpdate frameUpd)
-                        updateSystem.RemoveFrameUpdate(frameUpd);
-                    if (kvp.Value is IEntityLogicUpdate logicUpd)
-                        updateSystem.RemoveLogicUpdate(logicUpd);
-                }
-            }
+            // Clean up PlayerDecisionLayer's CEventRouter subscriptions
+            if (_components.TryGetValue(typeof(PlayerDecisionLayer), out var playerLayer) && playerLayer is PlayerDecisionLayer playerDl)
+                playerDl.Cleanup();
+
+            _updaters.Clear();
             _components.Clear();
         }
     }

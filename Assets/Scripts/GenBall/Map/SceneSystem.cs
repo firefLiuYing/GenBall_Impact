@@ -9,11 +9,8 @@ namespace GenBall.Map
         private readonly Dictionary<string, SceneStateObj> _sceneStateObjs = new();
         private readonly Dictionary<string, SceneConfigDictionary> _mapConfig = new();
 
-        private bool _mapConfigInitialized=false;
-        private bool _sceneStateInitialized=false;
         public void InitializeMapConfig(MapModel mapModel)
         {
-            if(_mapConfigInitialized) return;
             _mapConfig.Clear();
             foreach (var sceneModel in mapModel.scenes)
             {
@@ -34,7 +31,6 @@ namespace GenBall.Map
                 
                 _mapConfig.Add(sceneModel.sceneName, config);
             }
-            _mapConfigInitialized = true;
         }
 
         public void Init() { }
@@ -43,13 +39,11 @@ namespace GenBall.Map
         {
             _sceneStateObjs.Clear();
             _mapConfig.Clear();
-            _mapConfigInitialized = false;
-            _sceneStateInitialized = false;
         }
 
         public void InitializeSceneStateObjs(MapSaveData mapSaveData)
         {
-            if(_sceneStateInitialized) return;
+            _sceneStateObjs.Clear();
             foreach (var sceneSaveData in mapSaveData.unlockedScenes)
             {
                 _sceneStateObjs.TryAdd(sceneSaveData.sceneName, new SceneStateObj()
@@ -58,7 +52,6 @@ namespace GenBall.Map
                     KilledEnemyUnits = sceneSaveData.killedEnemyUnits.ToHashSet()
                 });
             }
-            _sceneStateInitialized = true;
         }
 
         public void UnlockSavePoint(string sceneName, int savePointIndex)
@@ -101,7 +94,7 @@ namespace GenBall.Map
         public IEnumerable<SavePointModel> GetUnlockedSavePointModels(string sceneName)
         {
             var unlockedSavePointIds=GetUnlockedSavePoints(sceneName);
-            return _mapConfig.TryGetValue(sceneName, out var sceneConfigDictionary) ? unlockedSavePointIds.Select(id => sceneConfigDictionary.SavePointConfigs[id]).Where(m=>m!=null) : Enumerable.Empty<SavePointModel>();
+            return _mapConfig.TryGetValue(sceneName, out var sceneConfigDictionary) ? unlockedSavePointIds.Select(id => sceneConfigDictionary.SavePointConfigs.GetValueOrDefault(id)).Where(m=>m!=null) : Enumerable.Empty<SavePointModel>();
         }
 
         public SavePointModel GetSavePointModel(string sceneName, int unitIndex)

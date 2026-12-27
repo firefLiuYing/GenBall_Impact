@@ -49,6 +49,11 @@ namespace GenBall.BattleSystem.Executors
 
             if (dir.sqrMagnitude < 0.001f)
             {
+                // Attack and stun issue a stop. Discard both the next jump and any
+                // launch already in progress, but let an airborne ball land.
+                _hasDirection = false;
+                _isLaunching = false;
+                _mover.SetVelocity(Vector3.up * _mover.Velocity.y);
                 return;
             }
 

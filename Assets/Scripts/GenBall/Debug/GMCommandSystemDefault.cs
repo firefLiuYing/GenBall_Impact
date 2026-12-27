@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using GenBall.Framework.Config;
+using GenBall.BattleSystem.Framework;
+using GenBall.Event.Params;
+using GenBall.Player;
 using GenBall.Map;
 using GenBall.Procedure.Execute;
 using GenBall.UI;
@@ -196,9 +199,33 @@ namespace GenBall.GM
             if (!_isDevMode)
                 return;
 
+            if (!_isConsoleOpen && UnityEngine.InputSystem.Keyboard.current?.f6Key.wasPressedThisFrame == true)
+                SpawnPracticeGroup();
+
             if (Input.GetKeyDown(KeyCode.BackQuote))
             {
                 ToggleConsole();
+            }
+        }
+
+        private static void SpawnPracticeGroup()
+        {
+            var player = SystemRepository.Instance.GetSystem<IPlayerSystem>()?.Player;
+            if (!player || player.scene.name != "YueynTestMap" || !Camera.main) return;
+            var entity = player.GetComponent<BattleEntity>();
+            if (!entity || entity.Get<PlayerDecisionLayer>()?.IsInputLocked == true ||
+                entity.Get<DamageReceiverComponent>()?.IsDead == true) return;
+
+            var forward = Vector3.ProjectOnPlane(Camera.main.transform.forward, Vector3.up).normalized;
+            var right = Vector3.Cross(Vector3.up, forward);
+            var center = player.transform.position + forward * 7f;
+            for (int i = -1; i <= 1; i++)
+            {
+                var origin = center + right * (i * 1.6f) + Vector3.up * 3f;
+                if (!Physics.Raycast(origin, Vector3.down, out var ground, 8f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                if (ground.collider.GetComponentInParent<BattleEntity>() != null) continue;
+                new SpawnEnemyParams { spawnPosition = ground.point + Vector3.up * 0.7f }.Dispatch(6001);
             }
         }
     }

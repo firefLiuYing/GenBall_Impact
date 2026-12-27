@@ -48,8 +48,9 @@ namespace GenBall.BattleSystem.Command
         public readonly ButtonState TriggerState;
         public int InterruptPriority { get; }
         public int AntiInterruptPriority { get; }
-        public bool Bufferable => true;
-        public bool BlocksMove => true;
+        public readonly bool IsPlayerFire;
+        public bool Bufferable => !IsPlayerFire;
+        public bool BlocksMove => !IsPlayerFire;
         public bool BlocksRotate => false;
         public bool BlocksGravity => false;
 
@@ -58,12 +59,13 @@ namespace GenBall.BattleSystem.Command
         /// Heavy attacks override, e.g. new AttackCommand(id, interruptPriority: 3, antiInterruptPriority: 4).
         /// </summary>
         public AttackCommand(int attackId, ButtonState triggerState = ButtonState.Down,
-            int interruptPriority = 2, int antiInterruptPriority = 2)
+            int interruptPriority = 2, int antiInterruptPriority = 2, bool isPlayerFire = false)
         {
             AttackId = attackId;
             TriggerState = triggerState;
             InterruptPriority = interruptPriority;
             AntiInterruptPriority = antiInterruptPriority;
+            IsPlayerFire = isPlayerFire;
         }
     }
 

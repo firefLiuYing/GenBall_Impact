@@ -30,16 +30,21 @@ namespace GenBall.BattleSystem.Framework
         public CommandDispatcherComponent Dispatcher { get; set; }
         public EnemyDetector Detect { get; private set; }
         public IAttack AttackController { get; private set; }
+        public Vector3 PatrolOrigin { get; }
+        public float PatrolRadius { get; }
+        internal Vector3 Position => _entity.transform.position;
 
         /// <summary>
         /// Create an enemy decision layer.
         /// </summary>
         /// <param name="entity">The owning BattleEntity (may be null for tests).</param>
         /// <param name="aiConfig">AI configuration ScriptableObject (null = no FSM, graceful no-op).</param>
-        public EnemyDecisionLayer(BattleEntity entity, EnemyAIConfigSo aiConfig)
+        public EnemyDecisionLayer(BattleEntity entity, EnemyAIConfigSo aiConfig, float patrolRadius = 5f)
         {
             _entity = entity;
             _aiConfig = aiConfig;
+            PatrolOrigin = entity ? entity.transform.position : Vector3.zero;
+            PatrolRadius = patrolRadius;
 
             Detect = entity?.Get<EnemyDetector>();
             AttackController = (entity?.Get<EnemyDashExecutor>() as IAttack) ?? entity?.Get<IAttack>();

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1551545059
+CRC: 327094701
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6a7ced9146ba2ecefb808ac66155a2ae
+    Hash: 49788396cf91844b5258511361a6face
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 5375612406947f3a5ba3477cdb5294ee
+    Hash: e8d00e59fd64211b9d9ff009bf9f32a4
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6a7ced9146ba2ecefb808ac66155a2ae
+    Hash: 49788396cf91844b5258511361a6face
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -23,23 +23,49 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
 - Class: 114
+  Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 7278099cffdab324da0b5e8a0f43eb10, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
 - Class: 114
+  Script: {fileID: 11500000, guid: 57a1ff73004f88944b426f34c5889856, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: 794ab07af3d785849a0881a1f358775d, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: d5761e90ee6ef9142bdb19395470abdd, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 63ef3c0f64871a54b856860a9042cd7a, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 427edda159389e743a1f235d72d31f83, type: 3}
 - Class: 114
+  Script: {fileID: 11500000, guid: 5a5d16abff818054a8cadcab23e118e3, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: cbc8bb1209970a14badbc6150a915feb, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: dc42784cf147c0c48a680349fa168899, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  Script: {fileID: 11500000, guid: d199490a83bb2b844b9695cbf13b01ef, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 55fedfdacc9251347b1ba05abd548416, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 3245ec927659c4140ac4f8d17403cc18, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: de2f22b47aa081243839778a52601643, type: 3}
+  Script: {fileID: 11500000, guid: 3bcdd47638e35a548b7c04d41e46ba43, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 31a19414c41e5ae4aae2af33fee712f6, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 047764288493ae84ebfac9ea42727dc6, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 32a63826e30fd7b4d8ca3238007899e2, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: c66c254c7bda5b444a57dc7c0d7ffa3d, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 4d8a8d1dad700e7469de5c09f9f2f3dd, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1efeb21e5b28b4441b3f822e5dae6fd9, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 30c137efba209134b801eba345cb2eff, type: 3}
 - Class: 114
@@ -47,9 +73,17 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 0962ce71948b3ca4aa1a8a59c1d143af, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 1c63442727185ca44a180753e4f36290, type: 3}
+  Script: {fileID: 11500000, guid: b7e58bee595f1f8498c02a4d1b25d52d, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 57c7428e83baec64e92698123f361010, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: e0494a59731c81f45a3ecc762b536dcd, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 2467354b02215c74babb5ed732827998, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 2e24ab7e71ac9544eadbe90d98dec4a4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 40af850c81305214aa3ef7d95c137862, type: 3}
 - Class: 114
@@ -57,15 +91,15 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 59f8146938fff824cb5fd77236b75775, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 89b2f0b5d4e73814e9940ba0e08ee81f, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 53d47c51d8b5dc944960dc2f8c952489, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 2bc323f4634191a40b4dc1096320c71f, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: f37e257220ede7f43b410b381ab74a9e, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 12396600a62158347a283be1705b6ee5, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 2467354b02215c74babb5ed732827998, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 267ea6051f44abe4f8dcc701d1be4099, type: 3}
+  Script: {fileID: 11500000, guid: 89b2f0b5d4e73814e9940ba0e08ee81f, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -80,13 +114,13 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers:
 - AssemblyName: Assembly-CSharp
-  ClassName: GenBall.Utils.CodeGenerator.UI.BindButton
-- AssemblyName: Assembly-CSharp
   ClassName: GenBall.Utils.CodeGenerator.UI.BindImage
 - AssemblyName: Assembly-CSharp
   ClassName: GenBall.Utils.CodeGenerator.UI.BindRect
 - AssemblyName: Assembly-CSharp
   ClassName: GenBall.Utils.CodeGenerator.UI.BindText
+- AssemblyName: Assembly-CSharp
+  ClassName: GenBall.Utils.CodeGenerator.UI.UiViewBinding/BindingEntry
 - AssemblyName: UnityEngine.CoreModule
   ClassName: UnityEngine.Events.PersistentCallGroup
 - AssemblyName: UnityEngine.CoreModule
@@ -100,42 +134,65 @@ SerializeReferenceClassIdentifiers:
 - AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.FontData
 - AssemblyName: UnityEngine.UI
+  ClassName: UnityEngine.UI.InputField/EndEditEvent
+- AssemblyName: UnityEngine.UI
+  ClassName: UnityEngine.UI.InputField/OnChangeEvent
+- AssemblyName: UnityEngine.UI
+  ClassName: UnityEngine.UI.InputField/SubmitEvent
+- AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.MaskableGraphic/CullStateChangedEvent
 - AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.Navigation
 - AssemblyName: UnityEngine.UI
+  ClassName: UnityEngine.UI.ScrollRect/ScrollRectEvent
+- AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.SpriteState
 Assets:
-- Assets/AssetBundles/UI/MainHud/Sprites/DistractOutlinePart.png
+- Assets/AssetBundles/UI/MainHud/Sprites/New/4x/HalfArmor_1@4x.png
+- Assets/AssetBundles/UI/SaveSlotForm/SaveSlotForm.prefab
 - Assets/AssetBundles/UI/MainHud/Form/AccessoryForm.prefab
-- Assets/AssetBundles/UI/MainHud/Sprites/New/KillArrowL.png
-- Assets/AssetBundles/UI/MainHud/Sprites/New/4x/HalfHeart_1@4x.png
+- Assets/AssetBundles/UI/StartForm/TrialTitle.shader
+- Assets/AssetBundles/UI/StartForm/TrialTitle.mat
 - Assets/AssetBundles/UI/MainHud/Item/HeartItem.prefab
-- Assets/AssetBundles/UI/MainHud/Sprites/New/Canvas 1.prefab
-- Assets/AssetBundles/UI/MainHud/Sprites/New/KillArrow@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/KillEffectPart_1.png
-- Assets/AssetBundles/UI/MainHud/Sprites/New/AimCircle_2@4x.png
+- Assets/AssetBundles/UI/MainHud/Sprites/New/KillArrow@4x.png
+- Assets/AssetBundles/UI/WheelSlotPart/WheelSlotPart.prefab
+- Assets/AssetBundles/UI/MainHudForm/Sprites/AimCircle_2@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/New/KillArrow_1@4x.png
-- Assets/AssetBundles/UI/MainHud/Sprites/New/HalfHeart@4x.png
-- Assets/AssetBundles/UI/MainHud/Sprites/New/DefaultGun@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/New/4x/FullArmor_1@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/New/4x/OutHeart@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/KillEffectPart.png
-- Assets/AssetBundles/UI/MainHud/Sprites/New/HalfArmor@4x.png
-- Assets/AssetBundles/UI/MainHud/Form/TestForm.prefab
-- Assets/AssetBundles/UI/MainHud/Form/SplashForm.prefab
+- Assets/AssetBundles/UI/BonfireForm/BonfireForm.prefab
+- Assets/AssetBundles/UI/MainHud/Form/MainHud.prefab
 - Assets/AssetBundles/UI/MainHud/Sprites/New/FullHeart@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/HitEffectPart.png
-- Assets/AssetBundles/UI/MainHud/Form/MainHud.prefab
-- Assets/AssetBundles/UI/MainHud/Form/UpgradeTip.prefab
+- Assets/AssetBundles/UI/MainHudForm/MainHudForm.prefab
 - Assets/AssetBundles/UI/MainHud/Sprites/New/4x/FullHeart_1@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/New/ScatterBox@4x.png
+- Assets/AssetBundles/UI/CellViewList/CellViewList.prefab
+- Assets/AssetBundles/UI/AbilityWheelForm/Sprites/CancelIcon@4x.png
+- Assets/AssetBundles/UI/LoadingForm/LoadingForm.prefab
+- Assets/AssetBundles/UI/MainHud/Sprites/New/KillArrowR.png
+- Assets/AssetBundles/UI/StartForm/StartForm.prefab
+- Assets/AssetBundles/UI/MainHud/Sprites/DistractOutlinePart.png
+- Assets/AssetBundles/UI/GMConsoleForm/GMConsoleForm.prefab
+- Assets/AssetBundles/UI/MainHud/Sprites/New/KillArrowL.png
+- Assets/AssetBundles/UI/MainHud/Sprites/New/4x/HalfHeart_1@4x.png
+- Assets/AssetBundles/UI/MainHud/Sprites/New/Canvas 1.prefab
+- Assets/AssetBundles/UI/WheelPart/WheelPart.prefab
+- Assets/AssetBundles/UI/BonfireForm/BonfireMenuItem.prefab
+- Assets/AssetBundles/UI/MainHud/Sprites/New/HalfHeart@4x.png
+- Assets/AssetBundles/UI/MainHud/Sprites/New/DefaultGun@4x.png
+- Assets/AssetBundles/UI/InteractTipPart/InteractTipPart.prefab
+- Assets/AssetBundles/UI/InteractTipSlot/InteractTipSlot.prefab
+- Assets/AssetBundles/UI/MainHud/Sprites/New/HalfArmor@4x.png
+- Assets/AssetBundles/UI/PartLogicCellViewList/PartLogicCellViewList.prefab
+- Assets/AssetBundles/UI/MainHud/Form/UpgradeTip.prefab
+- Assets/AssetBundles/UI/WheelPart/Sprites/Wheel@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/OutlinePart.png
 - Assets/AssetBundles/UI/MainHud/Sprites/AimPoint_1.png
 - Assets/AssetBundles/UI/MainHud/Sprites/New/FullArmor@4x.png
 - Assets/AssetBundles/UI/MainHud/Sprites/New/HitArrow@4x.png
 - Assets/AssetBundles/UI/MainHud/Item/InteractTipItem.prefab
-- Assets/AssetBundles/UI/MainHud/Sprites/New/KillArrowR.png
-- Assets/AssetBundles/UI/MainHud/Sprites/New/4x/HalfArmor_1@4x.png
-- Assets/AssetBundles/UI/MainHud/Form/StartForm.prefab
+- Assets/AssetBundles/UI/AbilityWheelForm/AbilityWheelForm.prefab
 Dependencies: []

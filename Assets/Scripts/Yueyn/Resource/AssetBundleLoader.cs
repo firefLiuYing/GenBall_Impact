@@ -70,143 +70,123 @@ namespace Yueyn.Resource
         /// </summary>
         public AssetBundle LoadBundle(string bundleName, bool loadDependencies = true)
         {
-            if (string.IsNullOrEmpty(bundleName))
+            if (string.IsNullOrEmpty(bundleName) || !_manifest) return null;
+            var dependencies = DependenciesToAcquire(bundleName, loadDependencies);
+            for (int i = 0; i < dependencies.Length; i++)
             {
-                Debug.LogError("[AssetBundleLoader] Bundle name is null or empty");
+                if (AcquireFile(dependencies[i]) != null) continue;
+                ReleaseDependencies(dependencies, i);
                 return null;
             }
 
-            // 如果已加载，增加引用计数
-            if (_loadedBundles.ContainsKey(bundleName))
+            return FinishLoad(bundleName, dependencies);
+        }
+
+        public IEnumerator LoadBundleAsync(string bundleName, Action<AssetBundle> onComplete, bool loadDependencies = true)
+        {
+            if (string.IsNullOrEmpty(bundleName) || !_manifest)
             {
-                _referenceCount[bundleName]++;
-                Debug.Log($"[AssetBundleLoader] Bundle already loaded: {bundleName}, RefCount: {_referenceCount[bundleName]}");
-                return _loadedBundles[bundleName];
+                onComplete?.Invoke(null);
+                yield break;
             }
 
-            // 加载依赖
-            if (loadDependencies)
+            var dependencies = DependenciesToAcquire(bundleName, loadDependencies);
+            for (int i = 0; i < dependencies.Length; i++)
             {
-                string[] dependencies = GetDependencies(bundleName);
-                foreach (string dep in dependencies)
-                {
-                    LoadBundle(dep, true);
-                }
+                var request = BeginRead(dependencies[i]);
+                if (request != null) yield return request;
+                if (AcquireFile(dependencies[i]) != null) continue;
+                ReleaseDependencies(dependencies, i);
+                onComplete?.Invoke(null);
+                yield break;
             }
 
-            // 加载Bundle
-            string bundlePath = System.IO.Path.Combine(_bundleRootPath, bundleName);
-            if (!System.IO.File.Exists(bundlePath))
-            {
-                Debug.LogError($"[AssetBundleLoader] Bundle file not found: {bundlePath}");
-                return null;
-            }
+            var main = BeginRead(bundleName);
+            if (main != null) yield return main;
+            var bundle = FinishLoad(bundleName, dependencies);
+            onComplete?.Invoke(bundle);
+        }
 
-            AssetBundle bundle = AssetBundle.LoadFromFile(bundlePath);
-            if (bundle == null)
-            {
-                Debug.LogError($"[AssetBundleLoader] Failed to load bundle: {bundleName}");
-                return null;
-            }
+        // GetAllDependencies already includes indirect dependencies. Hold one reference
+        // per file for the lifetime of the parent, without recursing over the graph.
+        private string[] DependenciesToAcquire(string name, bool loadDependencies) =>
+            loadDependencies && !_dependencies.ContainsKey(name)
+                ? _manifest.GetAllDependencies(name)
+                : Array.Empty<string>();
 
-            _loadedBundles[bundleName] = bundle;
-            _referenceCount[bundleName] = 1;
-
-            Debug.Log($"[AssetBundleLoader] Loaded bundle: {bundleName}");
+        private AssetBundle FinishLoad(string name, string[] dependencies)
+        {
+            var bundle = AcquireFile(name);
+            // Another caller can have finished loading this bundle while we waited.
+            if (bundle == null || _dependencies.ContainsKey(name))
+                ReleaseDependencies(dependencies, dependencies.Length);
+            else if (dependencies.Length > 0)
+                _dependencies.Add(name, dependencies);
             return bundle;
         }
 
-        /// <summary>
-        /// 异步加载AB包（含依赖）
-        /// </summary>
-        public IEnumerator LoadBundleAsync(string bundleName, Action<AssetBundle> onComplete, bool loadDependencies = true)
+        private readonly Dictionary<string, AssetBundleCreateRequest> _pending = new();
+
+        private AssetBundleCreateRequest BeginRead(string name)
         {
-            if (string.IsNullOrEmpty(bundleName))
-            {
-                Debug.LogError("[AssetBundleLoader] Bundle name is null or empty");
-                onComplete?.Invoke(null);
-                yield break;
-            }
-
-            // 如果已加载，增加引用计数
-            if (_loadedBundles.ContainsKey(bundleName))
-            {
-                _referenceCount[bundleName]++;
-                Debug.Log($"[AssetBundleLoader] Bundle already loaded: {bundleName}, RefCount: {_referenceCount[bundleName]}");
-                onComplete?.Invoke(_loadedBundles[bundleName]);
-                yield break;
-            }
-
-            // 加载依赖
-            if (loadDependencies)
-            {
-                string[] dependencies = GetDependencies(bundleName);
-                foreach (string dep in dependencies)
-                {
-                    bool depLoaded = false;
-                    yield return LoadBundleAsync(dep, (bundle) => { depLoaded = true; }, true);
-                    while (!depLoaded) yield return null;
-                }
-            }
-
-            // 加载Bundle
-            string bundlePath = System.IO.Path.Combine(_bundleRootPath, bundleName);
-            if (!System.IO.File.Exists(bundlePath))
-            {
-                Debug.LogError($"[AssetBundleLoader] Bundle file not found: {bundlePath}");
-                onComplete?.Invoke(null);
-                yield break;
-            }
-
-            AssetBundleCreateRequest request = AssetBundle.LoadFromFileAsync(bundlePath);
-            yield return request;
-
-            if (request.assetBundle == null)
-            {
-                Debug.LogError($"[AssetBundleLoader] Failed to load bundle: {bundleName}");
-                onComplete?.Invoke(null);
-                yield break;
-            }
-
-            _loadedBundles[bundleName] = request.assetBundle;
-            _referenceCount[bundleName] = 1;
-
-            Debug.Log($"[AssetBundleLoader] Loaded bundle async: {bundleName}");
-            onComplete?.Invoke(request.assetBundle);
+            if (_loadedBundles.ContainsKey(name)) return null;
+            if (_pending.TryGetValue(name, out var request)) return request;
+            var path = System.IO.Path.Combine(_bundleRootPath, name);
+            if (!System.IO.File.Exists(path)) return null;
+            request = AssetBundle.LoadFromFileAsync(path);
+            _pending.Add(name, request);
+            return request;
         }
 
-        /// <summary>
-        /// 卸载AB包（引用计数）
-        /// </summary>
-        public void UnloadBundle(string bundleName, bool unloadAllLoadedObjects = false)
+        private AssetBundle AcquireFile(string name)
         {
-            if (string.IsNullOrEmpty(bundleName) || !_loadedBundles.ContainsKey(bundleName))
+            if (_loadedBundles.TryGetValue(name, out var bundle))
             {
-                return;
+                _referenceCount[name]++;
+                return bundle;
             }
 
-            // 减少引用计数
-            _referenceCount[bundleName]--;
-
-            if (_referenceCount[bundleName] <= 0)
+            if (_pending.TryGetValue(name, out var request))
             {
-                // 卸载依赖
-                string[] dependencies = GetDependencies(bundleName);
-                foreach (string dep in dependencies)
-                {
-                    UnloadBundle(dep, unloadAllLoadedObjects);
-                }
-
-                // 卸载Bundle
-                _loadedBundles[bundleName].Unload(unloadAllLoadedObjects);
-                _loadedBundles.Remove(bundleName);
-                _referenceCount.Remove(bundleName);
-
-                Debug.Log($"[AssetBundleLoader] Unloaded bundle: {bundleName}");
+                // A synchronous caller may join an outstanding asynchronous read.
+                bundle = request.assetBundle;
+                _pending.Remove(name);
             }
             else
             {
-                Debug.Log($"[AssetBundleLoader] Decreased ref count for {bundleName}, RefCount: {_referenceCount[bundleName]}");
+                var path = System.IO.Path.Combine(_bundleRootPath, name);
+                if (System.IO.File.Exists(path)) bundle = AssetBundle.LoadFromFile(path);
+            }
+            if (bundle == null)
+            {
+                Debug.LogError($"[AssetBundleLoader] Cannot load bundle '{name}' from {_bundleRootPath}");
+                return null;
+            }
+            _loadedBundles.Add(name, bundle);
+            _referenceCount.Add(name, 1);
+            Debug.Log($"[AssetBundleLoader] Loaded bundle: {name}");
+            return bundle;
+        }
+
+        private void ReleaseDependencies(string[] names, int acquired, bool unloadAssets = false)
+        {
+            for (int i = acquired - 1; i >= 0; i--)
+                UnloadBundle(names[i], unloadAssets);
+        }
+
+        public void UnloadBundle(string bundleName, bool unloadAllLoadedObjects = false)
+        {
+            if (string.IsNullOrEmpty(bundleName) || !_loadedBundles.TryGetValue(bundleName, out var bundle))
+                return;
+            if (--_referenceCount[bundleName] > 0) return;
+
+            bundle.Unload(unloadAllLoadedObjects);
+            _loadedBundles.Remove(bundleName);
+            _referenceCount.Remove(bundleName);
+            if (_dependencies.TryGetValue(bundleName, out var dependencies))
+            {
+                _dependencies.Remove(bundleName);
+                ReleaseDependencies(dependencies, dependencies.Length, unloadAllLoadedObjects);
             }
         }
 
@@ -265,26 +245,6 @@ namespace Yueyn.Resource
             {
                 onComplete?.Invoke(request.asset as T);
             }
-        }
-
-        /// <summary>
-        /// 获取Bundle的依赖
-        /// </summary>
-        private string[] GetDependencies(string bundleName)
-        {
-            if (_dependencies.ContainsKey(bundleName))
-            {
-                return _dependencies[bundleName];
-            }
-
-            if (_manifest == null)
-            {
-                return new string[0];
-            }
-
-            string[] deps = _manifest.GetAllDependencies(bundleName);
-            _dependencies[bundleName] = deps;
-            return deps;
         }
 
         /// <summary>

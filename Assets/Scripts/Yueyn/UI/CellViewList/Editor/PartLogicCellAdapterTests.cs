@@ -57,6 +57,13 @@ namespace Yueyn.UI.Editor.Tests
     /// <summary>Mock PartView with no registered PartLogic. For T9.</summary>
     public class MockUnregisteredPartView : PartViewBase { }
 
+    // RequireComponent prevents deleting a live dependency. Exercise the missing
+    // reference guard without attempting an invalid Unity component removal.
+    public class MissingViewAdapter : PartLogicCellAdapter
+    {
+        public void CreateWithoutView() => CreateLogic(null);
+    }
+
     // ===== Test Fixture =====
 
     [TestFixture]
@@ -101,27 +108,12 @@ namespace Yueyn.UI.Editor.Tests
         [Test]
         public void OnCreate_WithoutPartViewBase_LogsWarningAndSkips()
         {
-            // [RequireComponent(typeof(PartViewBase))] prevents AddComponent without a
-            // concrete PartViewBase. Workaround: add a temporary PartViewBase, then
-            // destroy it so GetComponent<PartViewBase>() returns null when OnCreate runs.
             _adapterGo.AddComponent<MockPartView>();
-            var adapter = _adapterGo.AddComponent<PartLogicCellAdapter>();
-            var tempView = _adapterGo.GetComponent<MockPartView>();
-            Object.DestroyImmediate(tempView);
-
-            // Verify PartViewBase is truly gone (Unity recovers from DestroyImmediate)
-            var viewAfterDestroy = _adapterGo.GetComponent<PartViewBase>();
-            if (viewAfterDestroy != null)
-            {
-                Assert.Inconclusive(
-                    "GetComponent<PartViewBase>() returns destroyed component in this Unity version. " +
-                    "Cannot isolate adapter without PartViewBase.");
-                return;
-            }
+            var adapter = _adapterGo.AddComponent<MissingViewAdapter>();
 
             LogAssert.Expect(LogType.Warning,
                 $"[PartLogicCellAdapter] No PartViewBase on {_adapterGo.name}");
-            Assert.DoesNotThrow(() => ((ICellView)adapter).OnCreate());
+            Assert.DoesNotThrow(adapter.CreateWithoutView);
 
             Assert.IsNull(adapter.CreatedLogic, "No PartLogic when PartViewBase is missing");
         }

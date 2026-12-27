@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3029890698
+CRC: 74276881
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 1b940b4c40335c834e248e54626dbfcb
+    Hash: 6da9023e48912f24cfc4965242a7c39c
   TypeTreeHash:
     serializedVersion: 2
     Hash: f2205a237f9cc4989c3859c2f68ac74b
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 1b940b4c40335c834e248e54626dbfcb
+    Hash: 6da9023e48912f24cfc4965242a7c39c
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -61,6 +61,16 @@ ClassTypes:
 - Class: 136
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers:
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputAction
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputActionMap
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputBinding
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputControlScheme
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputControlScheme/DeviceRequirement
 - AssemblyName: Unity.InputSystem
   ClassName: UnityEngine.InputSystem.PlayerInput/ActionEvent
 - AssemblyName: Unity.InputSystem

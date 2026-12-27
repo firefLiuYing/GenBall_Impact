@@ -27,7 +27,7 @@ namespace GenBall.Map
 
         public string Validate()
         {
-            if (string.IsNullOrEmpty(mechanismType)) return "Mechanism type is required.";
+            if (string.IsNullOrWhiteSpace(mechanismType)) return "请填写机关类型。交互行为需要单独挂载脚本。";
             return null;
         }
     }

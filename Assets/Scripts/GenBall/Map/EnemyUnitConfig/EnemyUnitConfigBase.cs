@@ -1,5 +1,4 @@
-using System;
-using GenBall.Map;
+using GenBall.Event.Params;
 using UnityEngine;
 
 namespace GenBall.Map.EnemyUnitConfig
@@ -42,7 +41,8 @@ namespace GenBall.Map.EnemyUnitConfig
             aiBehavior = aiBehavior,
         };
 
-        string IScenePlaceable.Validate() => OnValidateConfig();
+        string IScenePlaceable.Validate() =>
+            SpawnEnemyParams.Validate(TypeName, patrolRadius, detectRadius, aiBehavior) ?? OnValidateConfig();
 
         protected virtual string OnValidateConfig() => null;
     }

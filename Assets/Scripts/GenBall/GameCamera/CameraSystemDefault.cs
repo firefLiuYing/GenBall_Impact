@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Yueyn.Main;
 
 namespace GenBall.GameCamera
@@ -57,6 +58,13 @@ namespace GenBall.GameCamera
                 Debug.LogError("[CameraSystem] No Camera found in scene! Follow will not work.");
 
             _targetFov = MainCamera != null ? MainCamera.fieldOfView : DefaultFOV;
+
+            // Ensure PhysicsRaycaster for WorldSpace UI (BonfireForm etc.)
+            if (MainCamera != null && MainCamera.GetComponent<PhysicsRaycaster>() == null)
+            {
+                MainCamera.gameObject.AddComponent<PhysicsRaycaster>();
+                Debug.Log("[CameraSystem] PhysicsRaycaster added to MainCamera for WorldSpace UI support.");
+            }
         }
 
         public void UnInit()

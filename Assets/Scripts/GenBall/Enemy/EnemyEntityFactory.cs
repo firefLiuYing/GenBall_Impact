@@ -17,7 +17,8 @@ namespace GenBall.Enemy
 {
     public static class EnemyEntityFactory
     {
-        public static void AssembleEnemy(GameObject enemyInstance, EnemyConfigSo config, EnemyAIConfigSo aiConfig)
+        public static void AssembleEnemy(GameObject enemyInstance, EnemyConfigSo config, EnemyAIConfigSo aiConfig,
+            float? detectRadius = null, float patrolRadius = 5f)
         {
             // 1. Get or add BattleEntity
             var entity = enemyInstance.GetComponent<BattleEntity>();
@@ -43,11 +44,12 @@ namespace GenBall.Enemy
                 navigator = enemyInstance.AddComponent<DirectNavigator>();
 
             // 3. Create EnemyDetector with target layer and ranges from config
+            float detection = detectRadius ?? config.detectRange;
             var detector = new EnemyDetector(
                 enemyInstance.transform,
                 LayerMask.GetMask("Player"),
-                config.detectRange,
-                config.hateRange,
+                detection,
+                Mathf.Max(detection, config.hateRange),
                 config.attackRange);
 
             // Register detector early — EnemyDecisionLayer constructor reads it from entity
@@ -84,14 +86,6 @@ namespace GenBall.Enemy
                 dashExecutor = new EnemyDashExecutor(mover, entity, config, detector, attackTrigger, barrier);
             }
 
-            // Create visual squash & stretch (operates on "Visual" child transform)
-            var visualTransform = enemyInstance.transform.Find("Visual");
-            if (visualTransform != null)
-            {
-                var squashStretch = new SquashStretchVisual(visualTransform, mover, groundDetect, config, entity);
-                entity.RegisterComponent(squashStretch);
-            }
-
             // 8. Register executors on CommandDispatcher
             dispatcher.RegisterExecutor<MoveCommand>(jumpMoveExecutor);
             dispatcher.RegisterExecutor<JumpCommand>(jumpExecutor);
@@ -111,7 +105,7 @@ namespace GenBall.Enemy
             }
 
             // 10. Create decision layer with AI config (now can find dashExecutor via entity.Get)
-            var decisionLayer = new EnemyDecisionLayer(entity, aiConfig);
+            var decisionLayer = new EnemyDecisionLayer(entity, aiConfig, patrolRadius);
             decisionLayer.Dispatcher = dispatcher;
             entity.RegisterComponent(decisionLayer);
 
@@ -130,7 +124,10 @@ namespace GenBall.Enemy
             entity.RegisterComponent(buffContainer);
             entity.RegisterComponent(attackComp);
             entity.RegisterComponent(dispatcher);
-            entity.RegisterComponent(detector);
+            var visualRoot = enemyInstance.GetComponent<EnemyConfigReference>()?.VisualRoot
+                             ?? enemyInstance.transform.Find("Visual");
+            if (visualRoot != null)
+                entity.RegisterComponent(new SquashStretchVisual(visualRoot, mover, groundDetect, config, entity));
         }
     }
 
@@ -156,6 +153,7 @@ namespace GenBall.Enemy
 
             // TODO Phase E: integrate with CPoolManager for proper recycle
             deathInfo.Victim.SetActive(false);
+            Object.Destroy(deathInfo.Victim);
         }
     }
 }

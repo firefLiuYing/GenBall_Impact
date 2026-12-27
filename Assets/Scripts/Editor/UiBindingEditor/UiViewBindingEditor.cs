@@ -234,8 +234,9 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
 
             var genColor = GUI.color;
             GUI.color = new Color(0.4f, 0.9f, 0.4f);
-            if (GUILayout.Button("Generate Code", GUILayout.Height(40)))
+            if (GUILayout.Button("预览并生成代码…", GUILayout.Height(40)))
             {
+                serializedObject.ApplyModifiedProperties();
                 GenerateCode(binding);
             }
             GUI.color = genColor;
@@ -444,11 +445,6 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
 
             try
             {
-                ActiveEditorTracker.sharedTracker.ForceRebuild();
-
-                // 1. Auto-fix prefab components (Forms get UIFormScript; Parts skip it)
-                UiBindingCodeGenerator.EnsurePrefabComponents(binding.gameObject, formType, viewType);
-
                 // Select base classes based on view type
                 string viewBase, logicBase;
                 if (viewType == UiViewBinding.ViewType.Part)
@@ -483,6 +479,14 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
                 }).ToList();
 
                 var target = binding.generateTarget;
+                var view = target != UiViewBinding.GenerateTarget.LogicOnly;
+                var logic = target != UiViewBinding.GenerateTarget.ViewOnly &&
+                            (viewType != UiViewBinding.ViewType.Part || !string.IsNullOrEmpty(logicBase));
+                if (view && scannerBindings.Any(b => b.included && !b.targetComponent))
+                    throw new InvalidOperationException("绑定组件已丢失。请重新扫描，并检查被删除或改名的控件。");
+                var preview = UiBindingCodeGenerator.Preview(outputDir, formName, ns, scannerBindings, view, logic);
+                if (!EditorUtility.DisplayDialog("确认生成范围", preview + "\n\n同时检查并补齐预制体所需组件。", "生成", "取消")) return;
+                UiBindingCodeGenerator.EnsurePrefabComponents(binding.gameObject, formType, viewType);
                 var sb = new StringBuilder();
 
                 if (!Directory.Exists(outputDir))

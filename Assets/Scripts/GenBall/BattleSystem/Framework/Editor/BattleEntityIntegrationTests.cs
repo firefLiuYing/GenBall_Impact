@@ -1,5 +1,9 @@
 using System.Collections.Generic;
 using GenBall.Framework.Entity;
+using GenBall.BattleSystem.Weapons.Components;
+using GenBall.BattleSystem.Weapons.Components.Trigger;
+using GenBall.BattleSystem.Weapons.Components.Ammo;
+using GenBall.Player;
 using NUnit.Framework;
 using UnityEngine;
 using Yueyn.Main;
@@ -55,6 +59,34 @@ namespace GenBall.BattleSystem.Framework.Tests
         }
 
         // --- Entity Type Factory Tests ---
+
+        [Test]
+        public void AutomaticFire_DownAndHoldShareCooldown_ReleaseStopsFire()
+        {
+            _stats.SetBase("AmmoCount", 8);
+            _stats.SetBase("FireInterval", 0.1f);
+            _entity.RegisterComponent<IAmmoSystem>(new WeaponMagazineExecutor(_entity));
+            var fire = new WeaponFireDecision(_entity, new FullAutoTriggerBehavior());
+            fire.SetTriggerState(ButtonState.Down);
+            fire.SetTriggerState(ButtonState.Hold);
+            Assert.That(_stats.GetValue("AmmoCount"), Is.EqualTo(7));
+            fire.LogicUpdate(0.1f);
+            Assert.That(_stats.GetValue("AmmoCount"), Is.EqualTo(6));
+            fire.SetTriggerState(ButtonState.Up);
+            fire.LogicUpdate(1f);
+            Assert.That(_stats.GetValue("AmmoCount"), Is.EqualTo(6));
+        }
+
+        [Test]
+        public void Shotgun_UsesOneShellPerTriggerPull()
+        {
+            _stats.SetBase("AmmoCount", 2);
+            _entity.RegisterComponent<IAmmoSystem>(new WeaponMagazineExecutor(_entity));
+            var fire = new WeaponFireDecision(_entity, new ShotgunTriggerBehavior(8, 15f));
+            fire.SetTriggerState(ButtonState.Down);
+            fire.LogicUpdate(0.5f);
+            Assert.That(_stats.GetValue("AmmoCount"), Is.EqualTo(1));
+        }
 
         [Test]
         public void PlayerEntity_HasAllComponents()

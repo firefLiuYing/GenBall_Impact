@@ -67,12 +67,16 @@ namespace GenBall.Procedure.Execute
             // TODO: Refactor SceneSystem to accept SceneConfigCollection directly, then remove MapModel.
             var configProvider = SystemRepository.Instance.GetSystem<IConfigProvider>();
             var sceneConfig = configProvider?.GetConfig<SceneConfigCollection>();
-            sceneSystem.InitializeMapConfig(ConvertToMapModel(sceneConfig));
-
-            // 4. Look up save point for spawn position
-            var savePoint = sceneSystem.GetSavePointModel(startContext.TargetSceneName, startContext.TargetSavePointIndex);
-            var spawnPosition = savePoint?.spawnPosition ?? Vector3.zero;
-            var spawnRotation = savePoint?.spawnRotation ?? Quaternion.identity;
+            var map = ConvertToMapModel(sceneConfig);
+            try { sceneSystem.InitializeMapConfig(map); }
+            finally
+            {
+#if UNITY_EDITOR
+                if (!Application.isPlaying) Object.DestroyImmediate(map);
+                else
+#endif
+                    Object.Destroy(map);
+            }
 
             // 5. Subscribe to LoadingComplete to chain into scene initialization
             CEventRouter.Instance.Subscribe((int)GlobalEventId.LoadingComplete, OnLoadingComplete);
@@ -139,6 +143,9 @@ namespace GenBall.Procedure.Execute
                         enemyType = es.enemyType,
                         spawnPosition = es.position,
                         spawnRotation = es.rotation,
+                        patrolRadius = es.patrolRadius,
+                        detectRadius = es.detectRadius,
+                        aiBehavior = es.aiBehavior,
                     });
                 }
 

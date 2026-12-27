@@ -18,6 +18,7 @@ namespace GenBall.Map
     /// </summary>
     public class SceneEventOrchestrator
     {
+        public const int SpawnEnemyId = 6001;
         private readonly System.Action<SpawnEnemyParams> _onSpawnEnemy;
 
         public SceneEventOrchestrator()
@@ -27,37 +28,35 @@ namespace GenBall.Map
 
         public void RegisterAll()
         {
-            CEventRouter.Instance.Subscribe(6001, _onSpawnEnemy);
+            CEventRouter.Instance.Subscribe(SpawnEnemyId, _onSpawnEnemy);
             Debug.Log("[SceneEventOrchestrator] Registered.");
         }
 
         public void UnregisterAll()
         {
-            CEventRouter.Instance.Unsubscribe(6001, _onSpawnEnemy);
+            CEventRouter.Instance.Unsubscribe(SpawnEnemyId, _onSpawnEnemy);
             Debug.Log("[SceneEventOrchestrator] Unregistered.");
         }
 
         // ── Handlers ──────────────────────────────────────────────
 
-        private static void HandleSpawnEnemy(SpawnEnemyParams p)
+        private static void HandleSpawnEnemy(SpawnEnemyParams p) => SpawnEnemy(p);
+
+        internal static GameObject SpawnEnemy(SpawnEnemyParams p)
         {
-            if (string.IsNullOrEmpty(p.enemyType))
+            var error = p == null ? "缺少刷怪参数。" : p.Validate();
+            if (error != null)
             {
-                Debug.LogWarning("[Orchestrator] SpawnEnemy: missing enemyType.");
-                return;
+                Debug.LogWarning($"[Orchestrator] 跳过刷怪。{error}");
+                return null;
             }
 
-            if (!EnemyPrefabRegistry.TryGetPath(p.enemyType, out var path))
-            {
-                Debug.LogWarning($"[Orchestrator] No prefab for enemy type: {p.enemyType}");
-                return;
-            }
-
-            var prefab = CResourceManager.Instance.LoadSync<GameObject>(path);
+            EnemyPrefabRegistry.TryGetPath(p.enemyType, out var path);
+            var prefab = CResourceManager.Instance.LoadForScene<GameObject>(path);
             if (prefab == null)
             {
                 Debug.LogWarning($"[Orchestrator] Prefab not found: {path}");
-                return;
+                return null;
             }
 
             var go = Object.Instantiate(prefab, p.spawnPosition, p.spawnRotation);
@@ -67,11 +66,10 @@ namespace GenBall.Map
             var config = configRef?.Config ?? ScriptableObject.CreateInstance<EnemyConfigSo>();
             var aiConfig = configRef?.AiConfig;
 
-            config.detectRange = p.detectRadius;
-
-            EnemyEntityFactory.AssembleEnemy(go, config, aiConfig);
+            EnemyEntityFactory.AssembleEnemy(go, config, aiConfig, p.detectRadius, p.patrolRadius);
 
             Debug.Log($"[Orchestrator] Spawned {p.enemyType} at {p.spawnPosition}");
+            return go;
         }
     }
 }

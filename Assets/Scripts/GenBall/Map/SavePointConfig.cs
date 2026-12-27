@@ -56,8 +56,11 @@ namespace GenBall.Map
         string IScenePlaceable.Validate()
         {
             // Bonfires require a display name (shown in UI during interaction)
-            if (!string.IsNullOrEmpty(bonfireType) && string.IsNullOrEmpty(displayName))
-                return "Bonfire requires a display name.";
+            if (string.IsNullOrEmpty(bonfireType)) return null;
+            if (!BonfirePrefabRegistry.TryGetPath(bonfireType, out _))
+                return $"篝火类型「{bonfireType}」未注册，请选择有效类型或改为仅作出生点。";
+            if (string.IsNullOrWhiteSpace(displayName))
+                return "请填写篝火的显示名称，玩家交互时会看到它。";
             return null;
         }
     }

@@ -1,5 +1,8 @@
 using System.IO;
+using System.Linq;
 using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace Yueyn.Editor
@@ -24,6 +27,45 @@ namespace Yueyn.Editor
         public static void BuildAssetBundlesWindows()
         {
             BuildAssetBundlesForPlatform(BuildTarget.StandaloneWindows64);
+        }
+
+        [MenuItem("Tools/AssetBundle/Build Windows Player with Bundles")]
+        public static void BuildWindowsPlayer()
+        {
+            var path = EditorUtility.SaveFilePanel("Build Windows Player", "", "GenBall", "exe");
+            if (!string.IsNullOrEmpty(path))
+                BuildWindowsPlayerTo(path);
+        }
+
+        public static void BuildWindowsPlayerTo(string path)
+        {
+            const BuildTarget target = BuildTarget.StandaloneWindows64;
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            if (scenes.FirstOrDefault() != "Assets/Scenes/Launcher.unity" ||
+                !scenes.Contains("Assets/Scenes/YueynTestMap.unity"))
+                throw new BuildFailedException("Enable Launcher first and YueynTestMap in Build Settings.");
+
+            // Unity may still report a successful player build with a broken shader.
+            foreach (var guid in AssetDatabase.FindAssets("t:Shader", new[] { "Assets" }))
+            {
+                var shaderPath = AssetDatabase.GUIDToAssetPath(guid);
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>(shaderPath);
+                if (shader && ShaderUtil.ShaderHasError(shader))
+                    throw new BuildFailedException($"Fix shader errors before building: {shaderPath}");
+            }
+
+            var manifestPath = BuildAssetBundlesForPlatform(target);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                target = target,
+                scenes = scenes,
+                locationPathName = path,
+                assetBundleManifestPath = manifestPath
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException($"Windows build {report.summary.result}: {report.summary.totalErrors} errors");
+
+            Debug.Log($"[AssetBundleBuilder] Windows player built: {path}");
         }
 
         [MenuItem("Tools/AssetBundle/Build AssetBundles (Android)")]
@@ -64,7 +106,7 @@ namespace Yueyn.Editor
         /// <summary>
         /// 为指定平台构建AssetBundle
         /// </summary>
-        private static void BuildAssetBundlesForPlatform(BuildTarget buildTarget)
+        private static string BuildAssetBundlesForPlatform(BuildTarget buildTarget)
         {
             // 获取平台名称
             string platformName = GetPlatformName(buildTarget);
@@ -79,12 +121,18 @@ namespace Yueyn.Editor
             Debug.Log($"[AssetBundleBuilder] Building AssetBundles for {platformName}...");
             Debug.Log($"[AssetBundleBuilder] Output path: {platformOutputPath}");
 
-            // 构建AssetBundle
-            BuildPipeline.BuildAssetBundles(
+            var manifest = BuildPipeline.BuildAssetBundles(
                 platformOutputPath,
-                BuildAssetBundleOptions.None,
+                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode,
                 buildTarget
             );
+            if (manifest == null)
+                throw new BuildFailedException($"AssetBundle build failed for {platformName}");
+
+            // Runtime resolves paths by the first directory below Assets/AssetBundles.
+            // Check the emitted files as the editor can load unbundled assets directly.
+            foreach (var folder in new[] { "UI", "Common", "Config" })
+                VerifyBundle(platformOutputPath, manifest, folder);
 
             Debug.Log($"[AssetBundleBuilder] Build completed for {platformName}");
 
@@ -93,6 +141,34 @@ namespace Yueyn.Editor
 
             // 显示构建结果
             ShowBuildResult(platformOutputPath);
+            return Path.Combine(platformOutputPath, platformName + ".manifest");
+        }
+
+        private static void VerifyBundle(string output, AssetBundleManifest manifest, string folder)
+        {
+            string name = folder.ToLowerInvariant();
+            if (!manifest.GetAllAssetBundles().Contains(name))
+                throw new BuildFailedException($"Missing bundle {name} in manifest.");
+
+            var bundle = AssetBundle.LoadFromFile(Path.Combine(output, name));
+            if (bundle == null)
+                throw new BuildFailedException($"Cannot open bundle {name}.");
+            try
+            {
+                var paths = new System.Collections.Generic.HashSet<string>(
+                    bundle.GetAllAssetNames(), System.StringComparer.OrdinalIgnoreCase);
+                foreach (var guid in AssetDatabase.FindAssets("", new[] { "Assets/AssetBundles/" + folder }))
+                {
+                    var path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (AssetDatabase.IsValidFolder(path) || path.EndsWith(".cs")) continue;
+                    if (!paths.Contains(path))
+                        throw new BuildFailedException($"Missing {path} in {name}. Check AssetBundle labels.");
+                }
+            }
+            finally
+            {
+                bundle.Unload(true);
+            }
         }
 
         /// <summary>

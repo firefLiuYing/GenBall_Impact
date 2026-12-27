@@ -5,6 +5,8 @@ using GenBall.BattleSystem.Command;
 using GenBall.BattleSystem.Framework;
 using GenBall.BattleSystem.Mover;
 using GenBall.BattleSystem.Weapons.Factory;
+using GenBall.BattleSystem.Weapons;
+using GenBall.BattleSystem.Weapons.Accessory;
 using GenBall.CombatState;
 using GenBall.Event;
 using GenBall.GameCamera;
@@ -160,15 +162,12 @@ namespace GenBall.BattleSystem.EntityAssembly
             CEventRouter.Instance.FireNow((int)GlobalEventId.MaxHealthChanged, (int)stats.GetValue("MaxHealth"));
             CEventRouter.Instance.FireNow((int)GlobalEventId.ArmorChanged, (int)stats.GetValue("Shield"));
 
-            // 13. [临时] 装备默认手枪，方便场景测试验证 Player 组装+武器流程。
-            // 正式流程：首次进游戏装默认手枪、复活/进化时根据进化阶段装对应武器，
-            // 统一由武器生命周期管理方调用 WeaponAttackExecutor.EquipWeapon()。
-            // 详见 .claude/docs/execution-plan.md B-3 武器生命周期管理。
-            var defaultWeapon = WeaponEntityFactory.CreateDefault(weaponSpawnPoint);
+            var evolution = SystemRepository.Instance.GetSystem<IEvolutionSystem>();
+            var weaponId = evolution?.CurrentStage?.weaponId ?? WeaponId.Pistol;
+            var defaultWeapon = WeaponEntityFactory.Create(weaponId, weaponSpawnPoint);
             if (defaultWeapon != null)
             {
                 weaponAttackExecutor.EquipWeapon(defaultWeapon);
-                visibilityExecutor.SetWeapon(defaultWeapon.gameObject);
             }
             else
             {

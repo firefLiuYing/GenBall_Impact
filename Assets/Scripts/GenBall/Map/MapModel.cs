@@ -1,4 +1,5 @@
 using System;
+using GenBall.Event.Params;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -46,5 +47,18 @@ namespace GenBall.Map
         public string enemyType;
         public Vector3 spawnPosition;
         public Quaternion spawnRotation;
+        public float patrolRadius = 5f;
+        public float detectRadius = 10f;
+        public int aiBehavior;
+
+        public SpawnEnemyParams ToSpawnParams() => new SpawnEnemyParams
+        {
+            enemyType = enemyType,
+            spawnPosition = spawnPosition,
+            spawnRotation = spawnRotation,
+            patrolRadius = patrolRadius,
+            detectRadius = detectRadius,
+            aiBehavior = aiBehavior,
+        };
     }
 }

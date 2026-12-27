@@ -1,10 +1,16 @@
+using System.Collections;
 using System.Collections.Generic;
+using DG.Tweening;
+using GenBall.BattleSystem.Mover;
 using GenBall.CombatState;
 using GenBall.Event;
 using GenBall.Interact;
+using GenBall.Player;
+using GenBall.UI;
 using GenBall.Procedure;
 using GenBall.Procedure.Game;
 using UnityEngine;
+using Yueyn.Event;
 using Yueyn.Main;
 
 namespace GenBall.Map
@@ -17,9 +23,22 @@ namespace GenBall.Map
         [SerializeField]
         private string _displayName;
 
+        [SerializeField]
+        private Transform _interactionPoint;
+
         private ICombatStateSystem _combatStateSystem;
         private ISceneStateSystem _sceneStateSystem;
         private IGameManagerSystem _gameManager;
+        private bool _isInteracting;
+
+        [SerializeField]
+        private float _walkSpeed = 2.0f;
+
+        [SerializeField]
+        private float _arrivalThreshold = 0.15f;
+
+        [SerializeField]
+        private float _interactionDistance = 2.5f;
 
         /// <summary>Set by SpawnBonfires during scene initialization.</summary>
         public int SavePointIndex { get; private set; } = -1;
@@ -29,6 +48,31 @@ namespace GenBall.Map
         /// Set by SpawnBonfires (from save data) or Interact() (first-time unlock).
         /// </summary>
         public bool IsUnlocked { get; private set; }
+
+        /// <summary>
+        /// Compute the interaction position based on the player's approach direction.
+        /// If _interactionPoint is explicitly set, use it directly.
+        /// Otherwise, calculate from the save point outward in the direction the player is approaching from.
+        /// </summary>
+        public Vector3 GetInteractionPosition(Vector3 playerPosition)
+        {
+            if (_interactionPoint != null)
+                return _interactionPoint.position;
+
+            var toPlayer = (playerPosition - transform.position).normalized;
+            return transform.position + toPlayer * _interactionDistance;
+        }
+
+        /// <summary>
+        /// The rotation the player should face when interacting — always face the save point.
+        /// </summary>
+        public Quaternion GetInteractionRotation(Vector3 interactionPosition)
+        {
+            if (_interactionPoint != null)
+                return _interactionPoint.rotation;
+
+            return Quaternion.LookRotation(transform.position - interactionPosition);
+        }
 
         /// <summary>
         /// Injected by SpawnBonfires during scene initialization.
@@ -48,8 +92,23 @@ namespace GenBall.Map
             _gameManager = SystemRepository.Instance.GetSystem<IGameManagerSystem>();
         }
 
+        private void OnEnable()
+        {
+            CEventRouter.Instance.Subscribe((int)GlobalEventId.InputUnlocked, OnInteractionEnded);
+        }
+
+        private void OnDisable()
+        {
+            CEventRouter.Instance.Unsubscribe((int)GlobalEventId.InputUnlocked, OnInteractionEnded);
+        }
+
+        private void OnInteractionEnded()
+        {
+            _isInteracting = false;
+        }
+
         public string OperationDescription => _displayName;
-        public bool CanInteract => _combatStateSystem != null && !_combatStateSystem.IsInCombat;
+        public bool CanInteract => _combatStateSystem != null && !_combatStateSystem.IsInCombat && !_isInteracting;
 
         public void Interact()
         {
@@ -120,11 +179,82 @@ namespace GenBall.Map
         private void OpenBonfireUI()
         {
             Debug.Log($"[SavePoint] Open bonfire UI: {_displayName}");
-            // TODO: D-3e — open holographic UI (BonfireForm)
+
+            _isInteracting = true;
+
+            // Lock player input during walk and UI
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+
+            // Start walk-to-point coroutine
+            StartCoroutine(WalkToInteractionPoint());
+
             foreach (var evt in _interactEvents)
             {
                 evt?.Fire();
             }
+        }
+
+        private IEnumerator WalkToInteractionPoint()
+        {
+            var playerSystem = SystemRepository.Instance.GetSystem<IPlayerSystem>();
+            if (playerSystem?.Player == null)
+            {
+                // No player, open UI directly
+                CEventRouter.Instance.FireNow((int)GlobalEventId.InteractionReady);
+                BonfireFormLogic.Open(this);
+                yield break;
+            }
+
+            var player = playerSystem.Player;
+            var mover = player.GetComponent<RigidbodyMover>();
+            var playerPos = player.transform.position;
+            var targetPos = GetInteractionPosition(playerPos);
+            var targetRot = GetInteractionRotation(targetPos);
+
+            while (true)
+            {
+                var currentPos = player.transform.position;
+                var toTarget = targetPos - currentPos;
+                toTarget.y = 0f; // Ignore vertical difference
+
+                if (toTarget.magnitude <= _arrivalThreshold)
+                {
+                    // Snap to target and stop
+                    if (mover != null)
+                    {
+                        mover.SetVelocity(Vector3.zero);
+                        mover.SetRotation(targetRot);
+                    }
+                    else
+                    {
+                        player.transform.rotation = targetRot;
+                    }
+                    break;
+                }
+
+                var direction = toTarget.normalized;
+                if (mover != null)
+                {
+                    mover.SetVelocity(direction * _walkSpeed);
+                    mover.SetRotation(Quaternion.LookRotation(direction));
+                }
+                else
+                {
+                    player.transform.position += direction * _walkSpeed * Time.deltaTime;
+                    player.transform.rotation = Quaternion.Slerp(
+                        player.transform.rotation,
+                        Quaternion.LookRotation(direction),
+                        10f * Time.deltaTime);
+                }
+
+                yield return null;
+            }
+
+            // Fire interaction-ready event (hook for breathing / camera animations)
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InteractionReady);
+
+            // Open the bonfire UI after arrival
+            BonfireFormLogic.Open(this);
         }
 
         private void ApplyVisualState()

@@ -15,7 +15,7 @@ namespace GenBall.BattleSystem.Command
         public int InterruptPriority => 2;
         public int AntiInterruptPriority => 3;
         public bool Bufferable => false;
-        public bool BlocksMove => true;
+        public bool BlocksMove => false;
         public bool BlocksRotate => false;
         public bool BlocksGravity => false;
     }

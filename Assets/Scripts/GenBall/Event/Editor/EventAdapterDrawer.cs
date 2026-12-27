@@ -2,6 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GenBall.Event.Params;
+using GenBall.Map;
 using GenBall.Map.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -12,6 +14,14 @@ namespace GenBall.Event.Editor
     public class EventAdapterDrawer : PropertyDrawer
     {
         private static List<SearchableEventPopup.EventEntry> _allEvents;
+
+        static EventAdapterDrawer()
+        {
+            EditorApplication.projectChanged += ClearEventCache;
+            Undo.undoRedoPerformed += ClearEventCache;
+        }
+
+        internal static void ClearEventCache() => _allEvents = null;
 
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
@@ -32,15 +42,17 @@ namespace GenBall.Event.Editor
                 var eventIdProp = entryProp.FindPropertyRelative("eventId");
                 var paramsProp = entryProp.FindPropertyRelative("parameters");
 
+                int size = entriesProp.arraySize;
                 y += DrawEntryRow(new Rect(position.x, y, position.width, lineH),
-                    i, entriesProp.arraySize, eventIdProp, paramsProp, entriesProp);
+                    i, eventIdProp, paramsProp, entriesProp);
+                if (entriesProp.arraySize != size) break;
             }
 
             // [+ Add Event] button
             var addRect = new Rect(position.x, y, 120, lineH);
-            if (GUI.Button(addRect, "+ Add Event"))
+            if (GUI.Button(addRect, "+ 添加事件"))
             {
-                entriesProp.arraySize++;
+                AddEmptyEntry(entriesProp);
                 entriesProp.serializedObject.ApplyModifiedProperties();
             }
 
@@ -70,7 +82,29 @@ namespace GenBall.Event.Editor
             return totalH;
         }
 
-        private static float DrawEntryRow(Rect rowRect, int index, int total,
+        internal static void AddEmptyEntry(SerializedProperty entries)
+        {
+            // Unity duplicates the final element when growing an array.
+            entries.arraySize++;
+            var entry = entries.GetArrayElementAtIndex(entries.arraySize - 1);
+            entry.FindPropertyRelative("eventId").intValue = 0;
+            entry.FindPropertyRelative("parameters").managedReferenceValue = null;
+        }
+
+        internal static void SelectEvent(SerializedProperty id, SerializedProperty parameters, int newId)
+        {
+            if (newId == SceneEventOrchestrator.SpawnEnemyId)
+            {
+                if (id.intValue != newId || parameters.managedReferenceValue is not SpawnEnemyParams)
+                    parameters.managedReferenceValue = new SpawnEnemyParams();
+                parameters.isExpanded = true;
+            }
+            else if (id.intValue != newId)
+                parameters.managedReferenceValue = null;
+            id.intValue = newId;
+        }
+
+        private static float DrawEntryRow(Rect rowRect, int index,
             SerializedProperty eventIdProp, SerializedProperty paramsProp,
             SerializedProperty entriesProp)
         {
@@ -78,16 +112,16 @@ namespace GenBall.Event.Editor
             var hasParams = paramsProp.managedReferenceValue != null;
 
             // Layout: [label "Event"] [dropdown button] [param info or "Add Param"] [-]
-            var labelW = 45f;
+            var labelW = 22f;
             var removeW = 20f;
-            var paramW = hasParams ? 140f : 100f;
-            var dropW = rowRect.width - labelW - paramW - removeW - 4;
+            var paramW = eventIdProp.intValue == 0 ? 0f : Mathf.Clamp(rowRect.width * .32f, 60f, 135f);
+            var dropW = Mathf.Max(1, rowRect.width - labelW - paramW - removeW - 4);
 
             var labelRect = new Rect(rowRect.x, rowRect.y, labelW, lineH);
             var dropRect = new Rect(rowRect.x + labelW, rowRect.y, dropW, lineH);
             var paramRect = new Rect(dropRect.xMax + 2, rowRect.y, paramW, lineH);
 
-            EditorGUI.LabelField(labelRect, "Event");
+            EditorGUI.LabelField(labelRect, (index + 1).ToString());
 
             // Event ID dropdown
             BuildEventList();
@@ -95,23 +129,30 @@ namespace GenBall.Event.Editor
             var curEntry = _allEvents?.FirstOrDefault(e => e.id == curId);
             var currentLabel = curId != 0 && curEntry?.label != null
                 ? curEntry.Value.label
-                : (curId != 0 ? $"[{curId}] Unknown" : "(none)");
+                : (curId != 0 ? $"[{curId}] 未知事件" : "选择事件…");
 
-            var oldBg = GUI.backgroundColor;
-            GUI.backgroundColor = curId != 0 ? new Color(0.3f, 0.5f, 0.8f, 0.3f) : Color.clear;
-            if (GUI.Button(dropRect, currentLabel, EditorStyles.popup))
+            if (GUI.Button(dropRect, new GUIContent(currentLabel, currentLabel), EditorStyles.popup))
             {
-                SearchableEventPopup.Show(dropRect, _allEvents, curId,
+                var events = _allEvents;
+                if (entriesProp.serializedObject.targetObject is TriggerVolume)
+                    events = events.Where(e => e.category != "Placed" || e.id == SceneEventOrchestrator.SpawnEnemyId).ToList();
+                SearchableEventPopup.Show(GUIUtility.GUIToScreenRect(dropRect), events, curId,
                     selectedId =>
                     {
-                        eventIdProp.intValue = selectedId;
+                        SelectEvent(eventIdProp, paramsProp, selectedId);
                         eventIdProp.serializedObject.ApplyModifiedProperties();
                     });
             }
-            GUI.backgroundColor = oldBg;
 
             // Parameters: show type name or Add Parameter button
-            if (hasParams)
+            if (curId == SceneEventOrchestrator.SpawnEnemyId)
+            {
+                if (paramsProp.managedReferenceValue is SpawnEnemyParams)
+                    EditorGUI.LabelField(paramRect, "刷怪参数", EditorStyles.miniLabel);
+                else if (GUI.Button(paramRect, "修复参数", EditorStyles.miniButton))
+                    SelectEvent(eventIdProp, paramsProp, curId);
+            }
+            else if (hasParams)
             {
                 var typeLabelRect = new Rect(paramRect.x, paramRect.y, paramRect.width - 22, lineH);
                 var clearRect = new Rect(paramRect.xMax - 20, paramRect.y, 20, lineH);
@@ -121,6 +162,7 @@ namespace GenBall.Event.Editor
                 {
                     paramsProp.managedReferenceValue = null;
                     paramsProp.serializedObject.ApplyModifiedProperties();
+                    return lineH + 2;
                 }
             }
             else if (eventIdProp.intValue != 0)
@@ -128,7 +170,7 @@ namespace GenBall.Event.Editor
                 var suggestedTypes = EventParameterTypeDiscovery.GetSuggestedTypes(eventIdProp.intValue);
                 if (suggestedTypes.Count > 0)
                 {
-                    if (GUI.Button(paramRect, "Add Param...", EditorStyles.miniButton))
+                    if (GUI.Button(paramRect, "添加参数", EditorStyles.miniButton))
                     {
                         var menu = new GenericMenu();
                         menu.AddItem(new GUIContent("(None)"), true, () =>
@@ -157,6 +199,7 @@ namespace GenBall.Event.Editor
             {
                 entriesProp.DeleteArrayElementAtIndex(index);
                 entriesProp.serializedObject.ApplyModifiedProperties();
+                return lineH + 2;
             }
 
             var extraH = 0f;
@@ -165,7 +208,7 @@ namespace GenBall.Event.Editor
                 var detailRect = new Rect(rowRect.x, rowRect.y + lineH + 2,
                     rowRect.width, EditorGUI.GetPropertyHeight(paramsProp, true));
                 EditorGUI.indentLevel++;
-                EditorGUI.PropertyField(detailRect, paramsProp, GUIContent.none, true);
+                EditorGUI.PropertyField(detailRect, paramsProp, new GUIContent("参数设置"), true);
                 EditorGUI.indentLevel--;
                 extraH = detailRect.height + 2;
             }
@@ -191,7 +234,7 @@ namespace GenBall.Event.Editor
                 "Assets/Resources/Configs/PlacedEventTable.asset");
             if (table != null)
             {
-                foreach (var entry in table.entries.OrderBy(e => e.id))
+                foreach (var entry in table.entries.Where(e => e != null).OrderBy(e => e.id))
                 {
                     if (enumValues.Contains(entry.id)) continue;
                     _allEvents.Add(new SearchableEventPopup.EventEntry
@@ -202,6 +245,9 @@ namespace GenBall.Event.Editor
                     });
                 }
             }
+            if (!_allEvents.Any(e => e.id == SceneEventOrchestrator.SpawnEnemyId))
+                _allEvents.Add(new SearchableEventPopup.EventEntry
+                    { id = SceneEventOrchestrator.SpawnEnemyId, label = "[6001] 刷怪 (SpawnEnemy)", category = "Placed" });
         }
 
         private static void AddRange(string category, int min, int max)

@@ -36,8 +36,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 72}
-  m_SizeDelta: {x: 200, y: 56}
+  m_AnchoredPosition: {x: -385, y: 4}
+  m_SizeDelta: {x: 460, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1314739180337805338
 CanvasRenderer:
@@ -60,7 +60,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.1176, g: 0.1176, b: 0.1961, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -98,10 +98,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.1176, g: 0.1176, b: 0.1961, a: 1}
-    m_HighlightedColor: {r: 0.1569, g: 0.1569, b: 0.251, a: 1}
+    m_NormalColor: {r: 0.035, g: 0.52, b: 0.69, a: 1}
+    m_HighlightedColor: {r: 0.07, g: 0.64, b: 0.77, a: 1}
     m_PressedColor: {r: 0.0784, g: 0.0784, b: 0.1569, a: 1}
-    m_SelectedColor: {r: 0.1569, g: 0.1569, b: 0.251, a: 1}
+    m_SelectedColor: {r: 0.07, g: 0.64, b: 0.77, a: 1}
     m_DisabledColor: {r: 0.333, g: 0.333, b: 0.4, a: 0.502}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -157,8 +157,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 200, y: 56}
+  m_AnchoredPosition: {x: -385, y: -102}
+  m_SizeDelta: {x: 460, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &419569942041346238
 CanvasRenderer:
@@ -181,7 +181,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.1176, g: 0.1176, b: 0.1961, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -219,10 +219,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.1176, g: 0.1176, b: 0.1961, a: 1}
-    m_HighlightedColor: {r: 0.1569, g: 0.1569, b: 0.251, a: 1}
+    m_NormalColor: {r: 0.075, g: 0.165, b: 0.24, a: 1}
+    m_HighlightedColor: {r: 0.07, g: 0.64, b: 0.77, a: 1}
     m_PressedColor: {r: 0.0784, g: 0.0784, b: 0.1569, a: 1}
-    m_SelectedColor: {r: 0.1569, g: 0.1569, b: 0.251, a: 1}
+    m_SelectedColor: {r: 0.07, g: 0.64, b: 0.77, a: 1}
     m_DisabledColor: {r: 0.333, g: 0.333, b: 0.4, a: 0.502}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -303,8 +303,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_Material: {fileID: 0}
-  m_Color: {r: 0.0706, g: 0.0706, b: 0.1216, a: 1}
+  m_Material: {fileID: 2100000, guid: e89f7657950c407895a693cc2a1630f1, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -388,7 +388,7 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-    m_FontSize: 22
+    m_FontSize: 32
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 0
@@ -399,7 +399,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Load Game
+  m_Text: 读取存档
 --- !u!1 &4283937807758590358
 GameObject:
   m_ObjectHideFlags: 0
@@ -646,7 +646,7 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-    m_FontSize: 22
+    m_FontSize: 32
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 0
@@ -657,7 +657,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: New Game
+  m_Text: 开始试炼
 --- !u!1 &4914942240577445528
 GameObject:
   m_ObjectHideFlags: 0
@@ -694,8 +694,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -72}
-  m_SizeDelta: {x: 200, y: 56}
+  m_AnchoredPosition: {x: -385, y: -208}
+  m_SizeDelta: {x: 460, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5518785200229442674
 CanvasRenderer:
@@ -718,7 +718,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.1176, g: 0.1176, b: 0.1961, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -756,10 +756,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.1176, g: 0.1176, b: 0.1961, a: 1}
-    m_HighlightedColor: {r: 0.1569, g: 0.1569, b: 0.251, a: 1}
+    m_NormalColor: {r: 0.075, g: 0.165, b: 0.24, a: 1}
+    m_HighlightedColor: {r: 0.07, g: 0.64, b: 0.77, a: 1}
     m_PressedColor: {r: 0.0784, g: 0.0784, b: 0.1569, a: 1}
-    m_SelectedColor: {r: 0.1569, g: 0.1569, b: 0.251, a: 1}
+    m_SelectedColor: {r: 0.07, g: 0.64, b: 0.77, a: 1}
     m_DisabledColor: {r: 0.333, g: 0.333, b: 0.4, a: 0.502}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -846,7 +846,7 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-    m_FontSize: 22
+    m_FontSize: 32
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 0
@@ -857,7 +857,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Continue
+  m_Text: 继续游戏
 --- !u!1 &7261462781993490090
 GameObject:
   m_ObjectHideFlags: 0
@@ -892,8 +892,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 120}
-  m_SizeDelta: {x: 300, y: 100}
+  m_AnchoredPosition: {x: -385, y: 174}
+  m_SizeDelta: {x: 760, y: 198}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2244671956576910408
 CanvasRenderer:
@@ -925,8 +925,8 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-    m_FontSize: 36
-    m_FontStyle: 0
+    m_FontSize: 76
+    m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 4
     m_MaxSize: 36
@@ -936,4 +936,4 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Game Title
+  m_Text: "GENBALL <color=#61E6FF>IMPACT</color>\n<size=33>火 力 试 炼</size>"

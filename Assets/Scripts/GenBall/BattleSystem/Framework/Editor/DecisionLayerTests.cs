@@ -2,11 +2,13 @@ using System;
 using GenBall.BattleSystem.Character;
 using GenBall.BattleSystem.Command;
 using GenBall.Enemy.Detect;
+using GenBall.Event;
 using GenBall.Framework.Entity;
 using GenBall.Player;
 using GenBall.Procedure.Game;
 using NUnit.Framework;
 using UnityEngine;
+using Yueyn.Event;
 using Yueyn.Main;
 
 namespace GenBall.BattleSystem.Framework.Tests
@@ -138,6 +140,8 @@ namespace GenBall.BattleSystem.Framework.Tests
         [TearDown]
         public void TearDown()
         {
+            _playerDecision?.Cleanup();
+
             if (SystemRepository.Instance.HasSystem<IEntityUpdateSystem>())
                 SystemRepository.Instance.UnregisterSystem<IEntityUpdateSystem>();
             if (SystemRepository.Instance.HasSystem<IPauseSystem>())
@@ -384,6 +388,21 @@ namespace GenBall.BattleSystem.Framework.Tests
         // ================================================================
 
         [Test]
+        public void HoldingFire_AllowsStrafing_AndDoesNotQueueInputDuringDash()
+        {
+            _input.MoveDirection = Vector3.right;
+            _input.SimulateFire(ButtonState.Down);
+            _input.SimulateFire(ButtonState.Hold);
+            _playerDecision.LogicUpdate(0.02f);
+            Assert.That(_move.LastCommand.Velocity, Is.EqualTo(Vector3.right));
+            _input.SimulateDash(ButtonState.Down);
+            _input.SimulateFire(ButtonState.Up);
+            Assert.That(_dispatcher.ActiveCommandType, Is.EqualTo(typeof(DashCommand)));
+            Assert.That(_dispatcher.BufferedCount, Is.Zero);
+            Assert.That(_attack.IsAttacking, Is.False);
+        }
+
+        [Test]
         public void MultipleCommands_InSameFrame()
         {
             _input.MoveDirection = new Vector3(1, 0, 0);
@@ -405,7 +424,7 @@ namespace GenBall.BattleSystem.Framework.Tests
             Assert.That(_rotate.CallCount, Is.EqualTo(0));
             Assert.That(_jump.CallCount, Is.EqualTo(1));
             Assert.That(_dash.CallCount, Is.EqualTo(1));
-            // Attack gets buffered (InterruptPriority 2 < Dash AntiInterruptPriority 5)
+            // Trigger input during dash must not fire later.
             Assert.That(_attack.CallCount, Is.EqualTo(0));
         }
 
@@ -498,6 +517,106 @@ namespace GenBall.BattleSystem.Framework.Tests
 
             Assert.That(newMove.CallCount, Is.EqualTo(1));
             Assert.That(newMove.LastCommand.Velocity, Is.EqualTo(Vector3.forward));
+        }
+
+        // ================================================================
+        // INPUT LOCK (D-3e)
+        // ================================================================
+
+        // TC-004
+        [Test]
+        public void IsInputLocked_DefaultsToFalse()
+        {
+            Assert.IsFalse(_playerDecision.IsInputLocked);
+        }
+
+        // TC-005
+        [Test]
+        public void IsInputLocked_True_BlocksMoveAndRotate()
+        {
+            _input.MoveDirection = new Vector3(1, 0, 0);
+            _input.ViewDelta = new Vector2(0.5f, 0.3f);
+
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+            _playerDecision.MakeDecision(0.016f);
+
+            Assert.That(_move.CallCount, Is.EqualTo(0));
+            Assert.That(_rotate.CallCount, Is.EqualTo(0));
+        }
+
+        // TC-006
+        [Test]
+        public void IsInputLocked_True_BlocksJump()
+        {
+            _groundDetect.IsOnGround = true;
+
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+            _input.SimulateJump(ButtonState.Down);
+
+            Assert.That(_jump.CallCount, Is.EqualTo(0));
+        }
+
+        // TC-007
+        [Test]
+        public void IsInputLocked_True_BlocksDash()
+        {
+            _input.MoveDirection = Vector3.forward;
+
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+            _input.SimulateDash(ButtonState.Down);
+
+            Assert.That(_dash.CallCount, Is.EqualTo(0));
+        }
+
+        // TC-008
+        [Test]
+        public void IsInputLocked_True_BlocksFire()
+        {
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+            _input.SimulateFire(ButtonState.Down);
+
+            Assert.That(_attack.CallCount, Is.EqualTo(0));
+        }
+
+        // TC-009
+        [Test]
+        public void IsInputLocked_True_BlocksInteract_NoException()
+        {
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+
+            Assert.DoesNotThrow(() => _input.SimulateInteract());
+        }
+
+        // TC-010
+        [Test]
+        public void Cleanup_CancelsEventSubscription()
+        {
+            _playerDecision.Cleanup();
+
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+
+            Assert.IsFalse(_playerDecision.IsInputLocked);
+        }
+
+        // TC-011
+        [Test]
+        public void FireNow_InputLocked_SetsIsInputLockedTrue()
+        {
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+
+            Assert.IsTrue(_playerDecision.IsInputLocked);
+        }
+
+        // TC-012
+        [Test]
+        public void FireNow_InputUnlocked_RestoresIsInputLockedFalse()
+        {
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+            Assert.IsTrue(_playerDecision.IsInputLocked);
+
+            CEventRouter.Instance.FireNow((int)GlobalEventId.InputUnlocked);
+
+            Assert.IsFalse(_playerDecision.IsInputLocked);
         }
     }
 

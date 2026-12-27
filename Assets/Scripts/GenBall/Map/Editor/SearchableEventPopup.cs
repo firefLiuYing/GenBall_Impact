@@ -21,8 +21,8 @@ namespace GenBall.Map.Editor
             public string category;
         }
 
-        private static List<EventEntry> _allEvents;
-        private static Action<int> _onSelected;
+        private List<EventEntry> _allEvents;
+        private Action<int> _onSelected;
 
         private List<EventEntry> _filtered;
         private string _search = "";
@@ -34,12 +34,12 @@ namespace GenBall.Map.Editor
             int currentId,
             Action<int> onSelected)
         {
-            _allEvents = events;
-            _onSelected = onSelected;
-
             var window = CreateInstance<SearchableEventPopup>();
-            window._filtered = events;
-            window._highlightIndex = events.FindIndex(e => e.id == currentId);
+            window._allEvents = events.OrderBy(e => CategoryOrder(e.category)).ToList();
+            window._onSelected = onSelected;
+            window._filtered = window._allEvents;
+            window._highlightIndex = window._filtered.FindIndex(e => e.id == currentId);
+            window.ScrollToHighlight();
 
             window.ShowAsDropDown(activatorRect, new Vector2(380, 420));
         }
@@ -109,7 +109,7 @@ namespace GenBall.Map.Editor
             }
 
             if (!_filtered.Any())
-                EditorGUILayout.HelpBox("No events match.", MessageType.Info);
+                EditorGUILayout.HelpBox("未找到匹配项。可按名称或编号搜索，触发区域仅列出已接入的场景事件与全局事件。", MessageType.Info);
 
             EditorGUILayout.EndScrollView();
         }
@@ -175,6 +175,7 @@ namespace GenBall.Map.Editor
                     e.label.ToLowerInvariant().Contains(f)
                     || e.id.ToString().Contains(f)).ToList();
             _highlightIndex = _filtered.Count > 0 ? 0 : -1;
+            _scroll = Vector2.zero;
         }
 
         private void OnDestroy()
@@ -186,7 +187,7 @@ namespace GenBall.Map.Editor
         private static int CategoryOrder(string cat) => cat switch
         {
             "System" => 0, "Player" => 1, "Input" => 2,
-            "Weapon" => 3, "Enemy" => 4, "Placed" => 5,
+            "Weapon" => 3, "Enemy" => 4, "Placed" => -1,
             _ => 99,
         };
 

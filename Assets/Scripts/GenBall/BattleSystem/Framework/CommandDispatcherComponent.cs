@@ -111,6 +111,13 @@ namespace GenBall.BattleSystem.Framework
                     RouteFaceDirection(faceCmd);
                     break;
 
+                // Hold and release continue the current trigger pull. Re-activating
+                // the attack would issue a synthetic release between input phases.
+                case AttackCommand { IsPlayerFire: true } fire when
+                    _activeCommand is AttackCommand { IsPlayerFire: true }:
+                    RouteExecutor(typeof(AttackCommand), fire);
+                    break;
+
                 case IArbitratedCommand arbCmd:
                     Arbiter(arbCmd);
                     break;
@@ -128,8 +135,9 @@ namespace GenBall.BattleSystem.Framework
             if (_activeCommand == null)
                 return;
 
-            // Poll the active executor's completion flag
-            if (_activeCompletionCheck != null && !_activeCompletionCheck.Invoke())
+            // Poll the active executor's completion flag.
+            // No completion check = instantaneous command (e.g. Interact), done immediately.
+            if (_activeCompletionCheck == null || !_activeCompletionCheck.Invoke())
             {
                 _activeCommand = null;
                 _activeCommandType = null;
@@ -222,7 +230,9 @@ namespace GenBall.BattleSystem.Framework
             if (_activeCommandType == null) return;
             if (_executors.TryGetValue(_activeCommandType, out var executor))
             {
-                if (executor is IAttack attack && attack.IsAttacking)
+                if (_activeCommand is ReloadCommand && executor is IReload reload)
+                    reload.CancelReload();
+                else if (executor is IAttack attack && attack.IsAttacking)
                     attack.Cancel();
                 else if (executor is IDash dash && dash.IsDashing)
                     dash.Dash(new DashCommand(Vector3.zero, 0f)); // zero dash = immediate end

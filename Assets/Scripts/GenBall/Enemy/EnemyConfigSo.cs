@@ -23,7 +23,12 @@ namespace GenBall.Enemy
         public int attackDamage = 15;
         public float dashSpeed = 12f;
         public float preparationTime = 0.3f;
+        [Tooltip("锁定目标位置后，到扑击开始前的预警时间（秒）")]
         public float chargingTime = 0.2f;
+        [Min(0f), Tooltip("同一目标的两次扑击预警至少相隔多少秒，0 允许同时起扑")]
+        public float attackSpacing = 0.55f;
+        [Min(0f), Tooltip("反弹落地后停留多少秒才能再次追击")]
+        public float landingRecovery = 0.7f;
         public float flyHeightOffset = 1.5f;
         public float dashHeightOffset = 1f;
         public float reboundForce = 12f;

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GenBall.BattleSystem.Framework;
 using UnityEngine;
 using Yueyn.Main;
 
@@ -244,18 +245,22 @@ namespace GenBall.BattleSystem.Bullets
                     bullet.Source);
                 damageSystem.ApplyDamage(damageInfo);
 
-                // AOE damage to nearby targets
+                // One hit per entity, even for the body + attack + barrier colliders.
+                var direct = hit.Target.GetComponentInParent<BattleEntity>();
+                var owner = bullet.Source != null ? bullet.Source.transform.root : null;
+                var affected = new HashSet<BattleEntity>();
                 var colliders = Physics.OverlapSphere(hit.Point, _aoeRadius, _targetMask);
                 foreach (var col in colliders)
                 {
-                    if (col.gameObject == hit.Target) continue;
-                    if (col.gameObject.GetInstanceID() == bullet.Source?.GetInstanceID()) continue;
+                    var target = col.GetComponentInParent<BattleEntity>();
+                    if (target == null || target == direct || target.transform.root == owner ||
+                        !target.Has<DamageReceiverComponent>() || !affected.Add(target)) continue;
 
                     var aoeInfo = DamageInfo.Create(
-                        col.gameObject,
+                        target.gameObject,
                         _aoeDamage,
                         new List<string> { "Bullet", "AOE" },
-                        (col.transform.position - hit.Point).normalized,
+                        (target.transform.position - hit.Point).normalized,
                         0,
                         bullet.Source);
                     damageSystem.ApplyDamage(aoeInfo);

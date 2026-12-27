@@ -13,38 +13,19 @@ using Yueyn.Main;
 namespace GenBall.BattleSystem.Executors
 {
     /// <summary>
-    /// Execute layer: dash attack FSM for enemies.
-    /// States: Idle -> Prepare -> Fly -> Charge -> Dash -> Rebound -> Idle.
-    /// Uses AttackTrigger for hit detection and Barrier for defense toggling.
+    /// Wait for a turn, telegraph, lock on, dash, then recover on the ground.
+    /// Hit detection uses the ball's actual radius and a sweep per physics step.
     /// </summary>
     public class EnemyDashExecutor : IAttack, IEntityLogicUpdate
     {
-        private enum State
-        {
-            Idle,
-            Prepare,
-            Fly,
-            Charge,
-            Dash,
-            Rebound
-        }
+        public enum Phase { Idle, Prepare, Fly, Charge, Dash, Rebound, Waiting, Recover }
+        public Phase CurrentPhase => _state;
 
-        public enum Phase { Idle, Prepare, Fly, Charge, Dash, Rebound }
-        public Phase CurrentPhase
+        // One timer per target. It pauses with gameplay and goes away with the player.
+        private sealed class AttackSpacing : IEntityLogicUpdate
         {
-            get
-            {
-                return _state switch
-                {
-                    State.Idle => Phase.Idle,
-                    State.Prepare => Phase.Prepare,
-                    State.Fly => Phase.Fly,
-                    State.Charge => Phase.Charge,
-                    State.Dash => Phase.Dash,
-                    State.Rebound => Phase.Rebound,
-                    _ => Phase.Idle
-                };
-            }
+            public float Remaining;
+            public void LogicUpdate(float deltaTime) => Remaining = Mathf.Max(0f, Remaining - deltaTime);
         }
 
         private readonly RigidbodyMover _mover;
@@ -54,7 +35,8 @@ namespace GenBall.BattleSystem.Executors
         private readonly AttackTrigger _attackTrigger;
         private readonly Barrier _barrier;
 
-        private State _state = State.Idle;
+        private Phase _state = Phase.Idle;
+        private float _recoveryTime;
 
         // Prepare state
         private float _prepareTimer;
@@ -74,21 +56,25 @@ namespace GenBall.BattleSystem.Executors
 
         // Hardcoded constants (not yet in config)
         private const float UppingSpeed = 5f;
-        private const float FlyMaxTime = 0.5f;
+        public const float FlyMaxTime = 0.5f;
 
         // Ground detection
-        private SphereCollider _cachedCollider;
+        private readonly SphereCollider _cachedCollider;
+        private static readonly int PlayerMask = LayerMask.GetMask("Player");
+        private static readonly int CollisionMask = ~LayerMask.GetMask("Orbis", "OrbisAttack", "Barrier");
 
-        public bool IsAttacking => _state != State.Idle;
+        public bool IsAttacking => _state != Phase.Idle;
 
-        private SphereCollider Collider
+        // The barrier and attack trigger can also be spheres, and can precede the body.
+        public static SphereCollider FindBody(Component root)
         {
-            get
+            foreach (var sphere in root.GetComponentsInChildren<SphereCollider>())
             {
-                if (_cachedCollider == null)
-                    _cachedCollider = _entity.GetComponentInChildren<SphereCollider>();
-                return _cachedCollider;
+                if (sphere.enabled && !sphere.isTrigger && !sphere.GetComponent<Barrier>() &&
+                    !sphere.GetComponent<AttackTrigger>())
+                    return sphere;
             }
+            return null;
         }
 
         public EnemyDashExecutor(RigidbodyMover mover, BattleEntity entity,
@@ -101,72 +87,81 @@ namespace GenBall.BattleSystem.Executors
             _detector = detector;
             _attackTrigger = attackTrigger;
             _barrier = barrier;
+            _cachedCollider = FindBody(entity);
         }
 
         public void Attack(AttackCommand command)
         {
-            if (_state != State.Idle)
+            if (_state != Phase.Idle || !_cachedCollider)
                 return;
 
-            TransitionTo(State.Prepare);
+            TransitionTo(Phase.Waiting);
         }
 
         public void Cancel()
         {
-            // Cleanup dash state if active
-            if (_state == State.Dash)
-            {
-                if (_attackTrigger != null) _attackTrigger.OnHit -= OnHitTarget;
-                _attackTrigger?.StopDetect();
-                _barrier?.SetColliderEnable(true);
-            }
-
-            TransitionTo(State.Idle);
+            TransitionTo(Phase.Idle);
         }
 
         public void LogicUpdate(float deltaTime)
         {
+            if (!IsAttacking) return;
+            // A death or deactivation can occur earlier in the same logic snapshot.
+            if (!_entity.isActiveAndEnabled || !_cachedCollider || !_cachedCollider.enabled ||
+                (!_detector.HasTarget && _state != Phase.Rebound && _state != Phase.Recover))
+            {
+                Cancel();
+                return;
+            }
+
             switch (_state)
             {
-                case State.Idle:
+                case Phase.Waiting:
+                    WaitForOpening();
                     break;
 
-                case State.Prepare:
+                case Phase.Prepare:
                     UpdatePrepare(deltaTime);
                     break;
 
-                case State.Fly:
+                case Phase.Fly:
                     UpdateFly(deltaTime);
                     break;
 
-                case State.Charge:
+                case Phase.Charge:
                     UpdateCharge(deltaTime);
                     break;
 
-                case State.Dash:
+                case Phase.Dash:
                     UpdateDash(deltaTime);
                     break;
 
-                case State.Rebound:
-                    UpdateRebound(deltaTime);
+                case Phase.Rebound:
+                    if (_mover.Velocity.y <= 0f && GroundDetection())
+                        TransitionTo(Phase.Recover);
+                    break;
+
+                case Phase.Recover:
+                    _recoveryTime -= deltaTime;
+                    if (_recoveryTime <= 0f) TransitionTo(Phase.Idle);
                     break;
             }
         }
 
         // ================================================================
-        // PREPARE STATE
+        // TRANSITIONS
         // ================================================================
 
-        private void TransitionTo(State newState)
+        private void TransitionTo(Phase newState)
         {
             // Exit current state
             switch (_state)
             {
-                case State.Fly:
+                case Phase.Fly:
                     _mover.SetVelocity(Vector3.zero);
                     break;
 
-                case State.Dash:
+                case Phase.Dash:
                     if (_attackTrigger != null) _attackTrigger.OnHit -= OnHitTarget;
                     _attackTrigger?.StopDetect();
                     _barrier?.SetColliderEnable(true);
@@ -174,7 +169,7 @@ namespace GenBall.BattleSystem.Executors
                     _mover.UseGravity = true;
                     break;
 
-                case State.Rebound:
+                case Phase.Rebound:
                     _mover.SetVelocity(Vector3.zero);
                     break;
             }
@@ -184,27 +179,33 @@ namespace GenBall.BattleSystem.Executors
             // Enter new state
             switch (newState)
             {
-                case State.Idle:
+                case Phase.Idle:
+                    // Stun can interrupt Fly or Charge before Dash gets a chance to clean up.
+                    _mover.UseGravity = true;
                     break;
 
-                case State.Prepare:
+                case Phase.Prepare:
                     EnterPrepare();
                     break;
 
-                case State.Fly:
+                case Phase.Fly:
                     EnterFly();
                     break;
 
-                case State.Charge:
+                case Phase.Charge:
                     EnterCharge();
                     break;
 
-                case State.Dash:
+                case Phase.Dash:
                     EnterDash();
                     break;
 
-                case State.Rebound:
+                case Phase.Rebound:
                     EnterRebound();
+                    break;
+
+                case Phase.Recover:
+                    _recoveryTime = _config.landingRecovery;
                     break;
             }
         }
@@ -229,6 +230,8 @@ namespace GenBall.BattleSystem.Executors
         private void EnterCharge()
         {
             _chargeTimer = 0f;
+            // The player can now sidestep. Do not sample their position again on launch.
+            _targetPos = _detector.CurrentTarget.transform.position + _config.dashHeightOffset * Vector3.up;
         }
 
         private void EnterDash()
@@ -236,26 +239,18 @@ namespace GenBall.BattleSystem.Executors
             _barrier?.SetColliderEnable(false);
             _mover.UseGravity = false; // Disable gravity during dash
 
-            // Recompute target position at dash moment (player may have moved during Fly+Charge)
-            if (_detector.HasTarget)
-            {
-                var currentTargetPos = _detector.CurrentTarget.transform.position;
-                _targetPos = currentTargetPos + _config.dashHeightOffset * Vector3.up;
-            }
-
             _dashStartPos = _entity.transform.position;
             _dashDirection = _targetPos - _dashStartPos;
             _dashDirection.Normalize();
             // Face the dash direction
             if (_dashDirection.sqrMagnitude > 0.001f)
                 _mover.SetRotation(Quaternion.LookRotation(_dashDirection));
-            _mover.SetVelocity(_config.dashSpeed * _dashDirection);
         }
 
         private void EnterRebound()
         {
             _mover.UseGravity = true;
-            var horizontalDir = (_entity.transform.position - _targetPos).normalized;
+            var horizontalDir = Vector3.ProjectOnPlane(-_dashDirection, Vector3.up).normalized;
             // Face away from target (rebound direction)
             if (horizontalDir.sqrMagnitude > 0.001f)
                 _mover.SetRotation(Quaternion.LookRotation(horizontalDir));
@@ -267,30 +262,35 @@ namespace GenBall.BattleSystem.Executors
         // STATE UPDATES
         // ================================================================
 
+        private void WaitForOpening()
+        {
+            if (!_detector.InAttackRange)
+            {
+                TransitionTo(Phase.Idle);
+                return;
+            }
+
+            if (!GroundDetection()) return;
+            var target = _detector.CurrentTarget.GetComponent<BattleEntity>();
+            if (!target.TryGet<AttackSpacing>(out var spacing))
+            {
+                spacing = new AttackSpacing();
+                target.RegisterComponent(spacing);
+            }
+            if (spacing.Remaining > 0f) return;
+            spacing.Remaining = _config.attackSpacing;
+            TransitionTo(Phase.Prepare);
+        }
+
         private void UpdatePrepare(float deltaTime)
         {
-            if (!_detector.HasTarget)
-            {
-                TransitionTo(State.Idle);
-                return;
-            }
-
-            if (!GroundDetection())
-            {
-                _prepareTimer = 0f;
-                return;
-            }
-
             _prepareTimer += deltaTime;
             if (_prepareTimer < _config.preparationTime)
                 return;
 
-            var targetPos = _detector.CurrentTarget.transform.position;
-            _targetPos = targetPos + _config.dashHeightOffset * Vector3.up;
-
             // Always fly up before dashing — fast and consistent
-            _targetFlyHeight = targetPos.y + _config.flyHeightOffset;
-            TransitionTo(State.Fly);
+            _targetFlyHeight = _detector.CurrentTarget.transform.position.y + _config.flyHeightOffset;
+            TransitionTo(Phase.Fly);
         }
 
         private void UpdateFly(float deltaTime)
@@ -299,7 +299,7 @@ namespace GenBall.BattleSystem.Executors
 
             if (_flyElapsed >= FlyMaxTime || _entity.transform.position.y >= _targetFlyHeight)
             {
-                TransitionTo(State.Charge);
+                TransitionTo(Phase.Charge);
                 return;
             }
 
@@ -313,82 +313,51 @@ namespace GenBall.BattleSystem.Executors
             if (_chargeTimer < _config.chargingTime)
                 return;
 
-            TransitionTo(State.Dash);
+            TransitionTo(Phase.Dash);
+            UpdateDash(deltaTime); // Sweep the very first step too.
         }
 
         private void UpdateDash(float deltaTime)
         {
-            var col = Collider;
-            float radius = col?.radius ?? 0.5f;
-
-            // Manual player hit detection — use tag since Player collider may not be on "Player" layer
-            var origin = _entity.transform.position + (col?.center ?? Vector3.zero);
-            var detectRadius = Mathf.Max(radius * 1.5f, 1f);
-            // Exclude enemy self-layers only, check everything else
-            int excludeMask = (1 << LayerMask.NameToLayer("Orbis"))
-                            | (1 << LayerMask.NameToLayer("OrbisAttack"))
-                            | (1 << LayerMask.NameToLayer("Barrier"));
-            // Check current overlap AND sweep along dash direction to prevent tunneling
-            var hits = Physics.OverlapSphere(origin, detectRadius, ~excludeMask);
-            foreach (var hit in hits)
+            var bounds = _cachedCollider.bounds;
+            float radius = bounds.extents.x;
+            var origin = bounds.center;
+            // The detector already resolved the player root from their child collider.
+            // A sphere cast alone cannot see an overlap at the start of the step.
+            if (Physics.CheckSphere(origin, radius, PlayerMask, QueryTriggerInteraction.Ignore))
             {
-                if (hit.CompareTag("Player"))
-                {
-                    OnHitTarget(hit.gameObject);
-                    return;
-                }
-            }
-
-            // SphereCast: sweep ahead by this frame's travel distance
-            var travelDist = _config.dashSpeed * deltaTime;
-            if (Physics.SphereCast(origin, detectRadius, _dashDirection, out var sweepHit, travelDist, ~excludeMask))
-            {
-                if (sweepHit.collider.CompareTag("Player"))
-                {
-                    OnHitTarget(sweepHit.collider.gameObject);
-                    return;
-                }
-            }
-
-            // Wall collision detection
-            if (col != null)
-            {
-                int exclude = (1 << LayerMask.NameToLayer("Orbis"))
-                            | (1 << LayerMask.NameToLayer("OrbisAttack"))
-                            | (1 << LayerMask.NameToLayer("Barrier"))
-                            | (1 << LayerMask.NameToLayer("Player"));
-                if (Physics.SphereCast(origin, radius, _dashDirection, out var hit, radius + 0.3f, ~exclude))
-                {
-                    var bounceDir = Vector3.Reflect(_dashDirection, hit.normal);
-                    _mover.SetVelocity(bounceDir * _config.dashSpeed * _config.wallBounceMultiplier);
-                    _mover.UseGravity = true;
-                    TransitionTo(State.Idle);
-                    return;
-                }
-            }
-
-            // Max distance limit — prevent flying across the entire map
-            if (Vector3.Distance(_entity.transform.position, _dashStartPos) > MaxDashDistance)
-            {
-                TransitionTo(State.Idle);
+                OnHitTarget(_detector.CurrentTarget);
                 return;
             }
 
-            if (GroundDetection(detectPlayer: false))
+            // Resolve the first contact only, so a wall can shield the player.
+            var travelDist = _config.dashSpeed * deltaTime;
+            if (Physics.SphereCast(origin, radius, _dashDirection, out var hit, travelDist,
+                CollisionMask, QueryTriggerInteraction.Ignore))
             {
-                TransitionTo(State.Idle);
+                if ((PlayerMask & (1 << hit.collider.gameObject.layer)) != 0)
+                {
+                    OnHitTarget(_detector.CurrentTarget);
+                    return;
+                }
+                TransitionTo(Phase.Rebound);
+                if (hit.normal.y < 0.7f)
+                {
+                    var bounceDir = Vector3.Reflect(_dashDirection, hit.normal);
+                    _mover.SetVelocity(bounceDir * _config.dashSpeed * _config.wallBounceMultiplier);
+                }
+                return;
+            }
+
+            if (_dashDirection == Vector3.zero ||
+                Vector3.Distance(_entity.transform.position, _dashStartPos) > MaxDashDistance ||
+                GroundDetection(detectPlayer: false))
+            {
+                TransitionTo(Phase.Rebound);
                 return;
             }
 
             _mover.SetVelocity(_config.dashSpeed * _dashDirection);
-        }
-
-        private void UpdateRebound(float deltaTime)
-        {
-            if (!GroundDetection())
-                return;
-
-            TransitionTo(State.Idle);
         }
 
         // ================================================================
@@ -408,7 +377,7 @@ namespace GenBall.BattleSystem.Executors
             SystemRepository.Instance.GetSystem<IDamageSystem>()?.ApplyDamage(damageInfo);
             Debug.Log($"[Dash] Damage applied to Player: {_config.attackDamage} dmg, target={target.name}");
 
-            TransitionTo(State.Rebound);
+            TransitionTo(Phase.Rebound);
         }
 
         // ================================================================
@@ -417,19 +386,10 @@ namespace GenBall.BattleSystem.Executors
 
         private bool GroundDetection(bool detectPlayer = true)
         {
-            var col = Collider;
-            if (col == null)
-                return false;
-
-            int exclude = (1 << LayerMask.NameToLayer("Orbis"))
-                        | (1 << LayerMask.NameToLayer("OrbisAttack"))
-                        | (1 << LayerMask.NameToLayer("Barrier"));
-            if (!detectPlayer)
-                exclude |= 1 << LayerMask.NameToLayer("Player");
-
-            LayerMask mask = ~exclude;
-            var origin = _entity.transform.position + col.center;
-            return Physics.Raycast(origin, Vector3.down, col.radius + 0.01f, mask);
+            int mask = detectPlayer ? CollisionMask : CollisionMask & ~PlayerMask;
+            var bounds = _cachedCollider.bounds;
+            return Physics.Raycast(bounds.center, Vector3.down, bounds.extents.y + 0.05f, mask,
+                QueryTriggerInteraction.Ignore);
         }
     }
 }

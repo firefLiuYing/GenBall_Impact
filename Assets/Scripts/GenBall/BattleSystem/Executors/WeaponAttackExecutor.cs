@@ -4,6 +4,9 @@ using GenBall.BattleSystem.Framework;
 using GenBall.BattleSystem.Weapons.Components.Ammo;
 using GenBall.BattleSystem.Weapons.Components.Trigger;
 using GenBall.BattleSystem.Weapons.Factory;
+using GenBall.BattleSystem.Weapons;
+using GenBall.BattleSystem.Weapons.Accessory;
+using Yueyn.Main;
 using UnityEngine;
 
 namespace GenBall.BattleSystem.Executors
@@ -31,7 +34,8 @@ namespace GenBall.BattleSystem.Executors
         public void EquipWeapon(BattleEntity weaponEntity)
         {
             _weaponEntity = weaponEntity;
-            _weaponEntity?.TryGet<IWeaponTrigger>(out _trigger);
+            _trigger = weaponEntity?.Get<IWeaponTrigger>();
+            _playerEntity?.Get<WeaponVisibilityExecutor>()?.SetWeapon(weaponEntity?.gameObject);
         }
 
         public void UnequipWeapon()
@@ -74,17 +78,34 @@ namespace GenBall.BattleSystem.Executors
                 mag.Reload();
         }
 
+        public void CancelReload() => _weaponEntity?.Get<WeaponMagazineExecutor>()?.CancelReload();
+
         // ============ ISwitchWeapon ============
 
-        public bool IsSwitching => false; // TODO: equip animation
+        private float _switchEndsAt;
+        public bool IsSwitching => Time.time < _switchEndsAt;
+
+        public bool CanSwitch => !IsSwitching && _weaponEntity != null &&
+            _weaponEntity.gameObject.activeInHierarchy &&
+            _playerEntity.Get<WeaponVisibilityExecutor>()?.IsTransitioning != true &&
+            _playerEntity.Get<DamageReceiverComponent>()?.IsDead != true &&
+            SystemRepository.Instance.GetSystem<IEvolutionSystem>()?.CanEvolve == true;
 
         public void SwitchWeapon(SwitchWeaponCommand cmd)
         {
-            // TODO: 进化系统 + 配件系统重新设计后完成武器切换流程
-            // var evolution = SystemRepository.Instance.GetSystem<IEvolutionSystem>();
-            // var equipInfo = evolution.GetEquipInfo(level);
-            // Destroy old → CreateWeapon → EquipWeapon
-            Debug.Log("[WeaponAttackExecutor] SwitchWeapon: TODO — evolution system redesign pending");
+            if (!CanSwitch) return;
+            var evolution = SystemRepository.Instance.GetSystem<IEvolutionSystem>();
+            var next = WeaponEntityFactory.Create(evolution.NextStage.weaponId, _weaponSpawnPoint);
+            if (next == null) return;
+
+            var previous = _weaponEntity;
+            Cancel();
+            previous.gameObject.SetActive(false);
+            Object.Destroy(previous.gameObject);
+            EquipWeapon(next);
+            _switchEndsAt = Time.time + WeaponAssembly.EquipTime;
+            next.GetComponent<WeaponAssembly>().PlayEquip();
+            evolution.CurrentEvolutionLevel++;
         }
     }
 }

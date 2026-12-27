@@ -41,7 +41,7 @@ namespace GenBall.Player
             if (Player != null)
                 throw new Exception("Current scene already has a Player");
 
-            var prefab = CResourceManager.Instance.LoadSync<GameObject>(PlayerPrefabPath);
+            var prefab = CResourceManager.Instance.LoadForScene<GameObject>(PlayerPrefabPath);
             var go = Object.Instantiate(prefab, position, rotation);
             Player = go;
 

@@ -1,5 +1,8 @@
 using GenBall.BattleSystem.Bullets;
 using UnityEngine;
+using GenBall.BattleSystem.Framework;
+using GenBall.BattleSystem.Weapons.Components.Trigger;
+using GenBall.Player;
 
 namespace GenBall.BattleSystem.Weapons
 {
@@ -46,6 +49,36 @@ namespace GenBall.BattleSystem.Weapons
         public BulletId BulletConfigId = BulletId.RayBullet;
         public float BulletSpeed = 50f;
         public float BulletRadius = 0.15f;
+
+        [Header("First-person animation")]
+        [Min(0)] public float KickDistance = 0.045f;
+        [Min(0.01f)] public float ReturnTime = 0.12f;
+        public const float EquipTime = 0.35f;
+
+        private Vector3 _restPosition;
+        private float _kick;
+        private float _equip;
+
+        private void Awake() => _restPosition = transform.localPosition;
+
+        public void PlayEquip() => _equip = 1f;
+        public void PlayShot() => _kick = 1f;
+
+        private void LateUpdate()
+        {
+            if (_kick <= 0f && _equip <= 0f) return;
+            _kick = Mathf.MoveTowards(_kick, 0f, Time.deltaTime / ReturnTime);
+            _equip = Mathf.MoveTowards(_equip, 0f, Time.deltaTime / EquipTime);
+            transform.localPosition = _restPosition + Vector3.back * (KickDistance * _kick * _kick)
+                + Vector3.down * (0.36f * _equip * _equip);
+        }
+
+        private void OnDisable()
+        {
+            GetComponent<BattleEntity>()?.Get<IWeaponTrigger>()?.SetTriggerState(ButtonState.None);
+            _kick = _equip = 0f;
+            transform.localPosition = _restPosition;
+        }
     }
 
     public enum WeaponArchetype

@@ -9,12 +9,17 @@ namespace GenBall.Enemy.Visual
 {
     /// <summary>
     /// Velocity-driven squash & stretch visual deformation for sphere-based enemies.
-    /// Operates on a child "Visual" Transform's localScale. Does NOT affect physics.
+    /// Deforms the assigned model relative to its original scale. Does not affect physics.
     /// Registered last in LogicUpdate order to read final velocity after all executors.
     /// </summary>
     public class SquashStretchVisual : IEntityLogicUpdate
     {
         private readonly Transform _visualTransform;
+        private readonly Vector3 _restScale;
+        private readonly Renderer _shell;
+        private readonly MaterialPropertyBlock _properties;
+        private static readonly int Alert = Shader.PropertyToID("_Alert");
+        private bool _alert;
         private readonly RigidbodyMover _mover;
         private readonly ICharacterGroundDetect _groundDetect;
         private readonly EnemyConfigSo _config;
@@ -29,6 +34,9 @@ namespace GenBall.Enemy.Visual
             ICharacterGroundDetect groundDetect, EnemyConfigSo config, BattleEntity entity)
         {
             _visualTransform = visualTransform;
+            _restScale = visualTransform.localScale;
+            _shell = visualTransform.GetComponent<Renderer>();
+            if (_shell) _properties = new MaterialPropertyBlock();
             _mover = mover;
             _groundDetect = groundDetect;
             _config = config;
@@ -51,6 +59,16 @@ namespace GenBall.Enemy.Visual
             // Check dash executor phase
             var dashExecutor = _entity?.Get<EnemyDashExecutor>();
             bool isPreparing = dashExecutor?.CurrentPhase == EnemyDashExecutor.Phase.Prepare;
+            bool alert = isPreparing || dashExecutor?.CurrentPhase == EnemyDashExecutor.Phase.Fly ||
+                         dashExecutor?.CurrentPhase == EnemyDashExecutor.Phase.Charge ||
+                         dashExecutor?.CurrentPhase == EnemyDashExecutor.Phase.Dash;
+            if (_shell && alert != _alert)
+            {
+                _alert = alert;
+                _shell.GetPropertyBlock(_properties);
+                _properties.SetFloat(Alert, alert ? 1f : 0f);
+                _shell.SetPropertyBlock(_properties);
+            }
 
             if (isPreparing)
             {
@@ -91,7 +109,7 @@ namespace GenBall.Enemy.Visual
 
             // Smooth damp toward target
             _visualTransform.localScale = Vector3.SmoothDamp(
-                _visualTransform.localScale, _targetScale,
+                _visualTransform.localScale, Vector3.Scale(_restScale, _targetScale),
                 ref _scaleVelocity, 1f / _config.squashStretchRecoverySpeed);
 
             _previousVelocity = velocity;

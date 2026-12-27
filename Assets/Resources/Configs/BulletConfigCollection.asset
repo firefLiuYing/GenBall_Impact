@@ -20,3 +20,13 @@ MonoBehaviour:
     MaxLifetime: 3
     HitBehaviors: []
     MovementModifiers: []
+  - Id: 6
+    DetectionMode: 0
+    VisualPrefab: {fileID: 6373512438311395407, guid: e7bf7c0fa2de8694fb920840086c3734, type: 3}
+    VisualBlendTime: 0.05
+    MaxLifetime: 3
+    HitBehaviors:
+    - Type: 3
+      Count: 3
+      Value: 60
+    MovementModifiers: []

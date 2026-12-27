@@ -24,7 +24,7 @@ namespace GenBall.Utils.Editor.Map
         [MenuItem("GameObject/Map/Enemy/NormalOrbis", false, MenuPriority)]
         private static void CreateNormalOrbis()
         {
-            CreateDynamicPlaceable<NormalOrbisConfig>("NormalOrbis_Placeholder");
+            CreateDynamicPlaceable<NormalOrbisUnitConfig>("NormalOrbis_Placeholder");
         }
 
         // ── SavePoint ──────────────────────────────────────────
@@ -87,6 +87,8 @@ namespace GenBall.Utils.Editor.Map
                 go.AddComponent<T>();
             }
 
+            if (go.GetComponent<T>() is IScenePlaceable placeable)
+                placeable.Id = -1;
             go.name = defaultName;
             Undo.RegisterCreatedObjectUndo(go, $"Create {typeof(T).Name}");
             Selection.activeGameObject = go;

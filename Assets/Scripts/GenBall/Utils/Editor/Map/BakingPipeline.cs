@@ -10,220 +10,154 @@ using UnityEngine.SceneManagement;
 
 namespace GenBall.Utils.Editor.Map
 {
-    /// <summary>
-    /// Centralized baking pipeline that collects IScenePlaceable components from the active scene
-    /// and writes them into the global SceneConfigCollection asset.
-    /// </summary>
     public static class BakingPipeline
     {
         private const string ConfigAssetPath = "Assets/Resources/Configs/SceneConfigCollection.asset";
-        private const string ConfigDirectory = "Assets/Resources/Configs";
+        private const string TablePath = "Assets/Resources/Configs/PlacedEventTable.asset";
 
         [MenuItem("Tools/Bake Current Scene")]
         public static void BakeCurrentSceneStandalone()
         {
             var scene = SceneManager.GetActiveScene();
-            if (!scene.isLoaded)
-            {
-                Debug.LogWarning("[BakingPipeline] No active scene to bake.");
-                return;
-            }
-
-            var placeables = new System.Collections.Generic.List<IScenePlaceable>();
-            var roots = scene.GetRootGameObjects();
-            foreach (var root in roots)
-            {
-                var components = root.GetComponentsInChildren<MonoBehaviour>(true)
-                    .OfType<IScenePlaceable>();
-                placeables.AddRange(components);
-            }
-
-            BakeCurrentScene(placeables);
+            var baked = BakeCurrentScene(CollectPlaceables(scene));
+            if (!Application.isBatchMode)
+                EditorUtility.DisplayDialog("烘焙当前场景", baked
+                    ? $"已写入 {scene.name} 的配置。若场景有未保存的变更，请按 Ctrl+S 保存。"
+                    : "未写入配置。请到 Tools → Map Scene Editor 检查并定位问题，或查看控制台。", "确定");
         }
 
-        /// <summary>
-        /// Run validation on all IScenePlaceable objects in the active scene.
-        /// Returns true if all pass, false with collected error messages.
-        /// </summary>
-        public static bool RunValidation(
-            List<IScenePlaceable> placeables, out List<string> errors)
+        public static List<IScenePlaceable> CollectPlaceables(Scene scene)
         {
-            errors = new List<string>();
-            foreach (var p in placeables)
+            if (!scene.IsValid() || !scene.isLoaded) return new List<IScenePlaceable>();
+            return scene.GetRootGameObjects().SelectMany(root =>
+                root.GetComponentsInChildren<MonoBehaviour>(true).OfType<IScenePlaceable>()).ToList();
+        }
+
+        public static bool RunValidation(List<IScenePlaceable> placeables, out List<string> errors,
+            List<Object> targets = null)
+        {
+            var scene = SceneManager.GetActiveScene();
+            var issues = errors = new List<string>();
+            targets?.Clear();
+            void Report(string message, Object target = null)
             {
-                var error = p.Validate();
-                if (error != null)
-                {
-                    errors.Add($"[{p.Category}] {p.DisplayLabel}: {error}");
-                }
+                if (message == null) return;
+                issues.Add(message);
+                targets?.Add(target);
             }
+
+            if (EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage() != null)
+                Report("请先退出播放模式或预制体编辑模式，再烘焙当前场景。");
+            if (!scene.isLoaded || string.IsNullOrEmpty(scene.path))
+                Report("请先保存当前场景，烘焙将使用场景名查找配置。");
+            else
+                Report(MapBakeSettings.Validate(scene, out var settingsTarget), settingsTarget);
+
+            var table = AssetDatabase.LoadAssetAtPath<PlacedEventTable>(TablePath);
+            if (table) Report(table.ValidateNoConflicts(), table);
+            var config = AssetDatabase.LoadAssetAtPath<SceneConfigCollection>(ConfigAssetPath);
+            var entries = config?.scenes.Where(s => s.sceneName == scene.name).ToList();
+            if (entries?.Count > 1)
+                Report($"配置中有多个 {scene.name} 条目，请合并后重试。", config);
+            if (placeables == null || placeables.Count == 0)
+                Report("当前没有可烘焙的对象。请先添加存档点、敌人或触发区域。");
+
+            var seen = new HashSet<IScenePlaceable>();
+            var ids = new Dictionary<(string, int), MonoBehaviour>();
+            foreach (var p in placeables ?? new List<IScenePlaceable>())
+            {
+                if (p is not MonoBehaviour mb || !mb || mb.gameObject.scene != scene || !seen.Add(p))
+                {
+                    Report("清单含失效、重复或其他场景的对象，请刷新后重试。");
+                    continue;
+                }
+
+                if (p.Id >= 0 && !ids.TryAdd((p.Category, p.Id), mb))
+                    Report($"{mb.name} 与 {ids[(p.Category, p.Id)].name} 的 {p.Category} 编号 {p.Id} 重复。请为副本重新分配编号。", mb);
+                if (p is TriggerVolume trigger && trigger.SpawnPoint && trigger.SpawnPoint.gameObject.scene != scene)
+                    Report($"{mb.name} 的刷怪点必须属于当前场景。", mb);
+                if (p is SavePointConfig point && (!point.PlayerSpawnPoint || point.PlayerSpawnPoint.gameObject.scene != scene))
+                    Report($"{mb.name} 的玩家出生点已丢失或属于其他场景，请重新指定。", mb);
+                var error = p.Validate();
+                if (!string.IsNullOrEmpty(error)) Report($"{p.DisplayLabel} · {error}", mb);
+            }
+            if (!seen.SetEquals(CollectPlaceables(scene)))
+                Report("场景与清单不一致。请刷新后重试，避免覆盖未列出的对象。");
             return errors.Count == 0;
         }
 
-        /// <summary>
-        /// Bake all IScenePlaceable objects from the active scene into the SceneConfigCollection.
-        /// </summary>
-        public static void BakeCurrentScene(List<IScenePlaceable> placeables)
+        public static bool BakeCurrentScene(List<IScenePlaceable> placeables)
         {
-            var scene = SceneManager.GetActiveScene();
-            var sceneName = scene.name;
-
-            // 1. Validate
             if (!RunValidation(placeables, out var errors))
             {
-                // Also check PlacedEventTable for ID conflicts
-                var placedTable = AssetDatabase.LoadAssetAtPath<PlacedEventTable>(
-                    "Assets/Resources/Configs/PlacedEventTable.asset");
-                if (placedTable != null)
+                Debug.LogError("[BakingPipeline] 未烘焙\n" + string.Join("\n", errors));
+                return false;
+            }
+
+            var scene = SceneManager.GetActiveScene();
+            Undo.IncrementCurrentGroup();
+            var group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName("烘焙 " + scene.name);
+            try
+            {
+                // Existing IDs are save data keys. Never renumber an existing object implicitly.
+                foreach (var category in placeables.GroupBy(p => p.Category))
                 {
-                    var tableError = placedTable.ValidateNoConflicts();
-                    if (tableError != null)
+                    var nextId = category.Max(p => p.Id) + 1;
+                    foreach (var item in category.Where(p => p.Id < 0).OrderBy(p => p.DisplayLabel, System.StringComparer.Ordinal))
                     {
-                        errors.Add($"[PlacedEventTable] {tableError}");
-                    }
-                }
-            }
-
-            if (errors.Count > 0)
-            {
-                var errorMsg = string.Join("\n", errors);
-                EditorUtility.DisplayDialog("Validation Failed",
-                    $"Found {errors.Count} error(s):\n\n{errorMsg}", "OK");
-                Debug.LogError($"[BakingPipeline] Validation failed:\n{errorMsg}");
-                return;
-            }
-
-            // 2. Load or create SceneConfigCollection
-            var config = GetOrCreateConfig();
-
-            // 3. Find or create the entry for this scene
-            var entry = config.scenes.FirstOrDefault(s => s.sceneName == sceneName);
-            if (entry == null)
-            {
-                entry = new SceneConfigEntry { sceneName = sceneName };
-                config.scenes.Add(entry);
-            }
-
-            // 4. Get scene display name and default save point
-            var sceneConfig = Object.FindObjectOfType<SceneConfig>();
-            var displayNameKey = $"MapEditor_{sceneName}_DisplayName";
-            var prefsDisplayName = EditorPrefs.GetString(displayNameKey, "");
-            entry.displayName = !string.IsNullOrEmpty(prefsDisplayName) ? prefsDisplayName
-                : (sceneConfig != null ? sceneConfig.DisplayName : sceneName);
-            var savePointKey = $"MapEditor_{sceneName}_DefaultSavePointId";
-            entry.defaultSavePointId = EditorPrefs.GetInt(savePointKey, 0);
-
-            // 5. Clear existing lists and repopulate
-            entry.savePoints.Clear();
-            entry.enemySpawns.Clear();
-            entry.triggers.Clear();
-            entry.mechanisms.Clear();
-
-            // Stable ID assignment per category.
-            // Placeables with an existing ID (Id >= 0) keep it unless duplicated.
-            // New placeables (Id < 0) get max(existing) + 1 for that category.
-            var byCategory = placeables.GroupBy(p => p.Category);
-            foreach (var group in byCategory)
-            {
-                var seenIds = new HashSet<int>();
-                int maxId = -1;
-
-                // First pass: collect existing IDs, detect duplicates, find max
-                foreach (var p in group)
-                {
-                    if (p.Id >= 0)
-                    {
-                        if (seenIds.Contains(p.Id))
-                            p.Id = -1; // duplicate — reassign
-                        else
-                        {
-                            seenIds.Add(p.Id);
-                            if (p.Id > maxId) maxId = p.Id;
-                        }
+                        var component = (MonoBehaviour)item;
+                        Undo.RegisterCompleteObjectUndo(component, "分配场景编号");
+                        item.Id = nextId++;
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(component);
                     }
                 }
 
-                // Second pass: assign new IDs to unassigned (Id < 0)
-                int nextId = maxId + 1;
-                foreach (var p in group.OrderBy(p => p.DisplayLabel))
+                // Build a replacement in memory. A failing conversion must not clear the live lists.
+                var entry = new SceneConfigEntry { sceneName = scene.name };
+                foreach (var item in placeables.OrderBy(p => p.Id))
                 {
-                    if (p.Id < 0)
-                        p.Id = nextId++;
+                    switch (item.BakeToConfigData())
+                    {
+                        case SavePointData sp: entry.savePoints.Add(sp); break;
+                        case EnemySpawnData es: entry.enemySpawns.Add(es); break;
+                        case SceneTriggerData st: entry.triggers.Add(st); break;
+                        case MechanismData me: entry.mechanisms.Add(me); break;
+                        default: throw new System.InvalidOperationException($"{item.DisplayLabel} 未提供可写入的场景数据。");
+                    }
                 }
+                MapBakeSettings.Read(scene, entry);
+                var config = GetOrCreateConfig();
+                Undo.RegisterCompleteObjectUndo(config, "写入场景配置");
+                var index = config.scenes.FindIndex(e => e.sceneName == scene.name);
+                if (index < 0) config.scenes.Add(entry);
+                else config.scenes[index] = entry;
+                EditorUtility.SetDirty(config);
+                AssetDatabase.SaveAssetIfDirty(config);
+                Undo.CollapseUndoOperations(group);
+                Debug.Log($"[BakingPipeline] 已烘焙 {scene.name} · 存档点 {entry.savePoints.Count} · 敌人 {entry.enemySpawns.Count} · 触发区域 {entry.triggers.Count} · 机关 {entry.mechanisms.Count}", config);
+                return true;
             }
-
-            var grouped = placeables
-                .OrderBy(p => p.Category)
-                .ThenBy(p => p.Id)
-                .ToList();
-
-            foreach (var p in grouped)
+            catch (System.Exception ex)
             {
-                var data = p.BakeToConfigData();
-                switch (data)
-                {
-                    case SavePointData sp:
-                        entry.savePoints.Add(sp);
-                        break;
-                    case EnemySpawnData es:
-                        entry.enemySpawns.Add(es);
-                        break;
-                    case SceneTriggerData st:
-                        entry.triggers.Add(st);
-                        break;
-                    case MechanismData me:
-                        entry.mechanisms.Add(me);
-                        break;
-                }
-
-                // Dynamic placeables (enemies) stay visible after baking.
-                // They are hidden/destroyed at runtime by SceneExecutorSystemDefault.
+                Undo.RevertAllDownToGroup(group);
+                Debug.LogException(ex);
+                return false;
             }
-
-            // 6. Save
-            EditorUtility.SetDirty(config);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-
-            // 7. Mark scene dirty (IDs were assigned back to components)
-            EditorSceneManager.MarkSceneDirty(scene);
-
-            // 8. Update GameObject names to reflect assigned IDs
-            foreach (var p in grouped)
-            {
-                if (p is MonoBehaviour mb)
-                {
-                    Undo.RecordObject(mb.gameObject, "Bake Name");
-                    mb.gameObject.name = p.DisplayLabel;  // e.g. "[0] Initial Bonfire"
-                }
-            }
-
-            Debug.Log($"[BakingPipeline] Baked scene '{sceneName}': " +
-                $"{entry.savePoints.Count} save points, {entry.enemySpawns.Count} enemies, " +
-                $"{entry.triggers.Count} triggers, {entry.mechanisms.Count} mechanisms");
         }
 
-        /// <summary>
-        /// Get existing config or create a new one at the standard path.
-        /// </summary>
         public static SceneConfigCollection GetOrCreateConfig()
         {
             var config = AssetDatabase.LoadAssetAtPath<SceneConfigCollection>(ConfigAssetPath);
-            if (config != null) return config;
-
-            // Ensure directory exists
-            if (!AssetDatabase.IsValidFolder(ConfigDirectory))
-            {
-                // Create Resources/Configs directory chain
-                if (!AssetDatabase.IsValidFolder("Assets/Resources"))
-                    AssetDatabase.CreateFolder("Assets", "Resources");
+            if (config) return config;
+            if (!string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(ConfigAssetPath)))
+                throw new System.InvalidOperationException($"无法读取 {ConfigAssetPath}，请检查资源类型和脚本。");
+            if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+                AssetDatabase.CreateFolder("Assets", "Resources");
+            if (!AssetDatabase.IsValidFolder("Assets/Resources/Configs"))
                 AssetDatabase.CreateFolder("Assets/Resources", "Configs");
-            }
-
             config = ScriptableObject.CreateInstance<SceneConfigCollection>();
             AssetDatabase.CreateAsset(config, ConfigAssetPath);
-            AssetDatabase.SaveAssets();
-            Debug.Log($"[BakingPipeline] Created new SceneConfigCollection at {ConfigAssetPath}");
             return config;
         }
     }

@@ -11,7 +11,7 @@ namespace GenBall.Event.Editor
         {
             var table = (PlacedEventTable)target;
 
-            EditorGUILayout.LabelField($"Entries: {table.entries.Count}", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField($"场景事件  ·  {table.entries.Count} 条", EditorStyles.boldLabel);
 
             // Validation status
             var conflictError = table.ValidateNoConflicts();
@@ -21,13 +21,13 @@ namespace GenBall.Event.Editor
             }
             else if (table.entries.Count > 0)
             {
-                EditorGUILayout.HelpBox("All placed events valid — no ID conflicts.", MessageType.Info);
+                EditorGUILayout.HelpBox("编号检查通过。触发区域只能执行已接入场景处理器的事件。", MessageType.Info);
             }
 
             EditorGUILayout.Space();
 
             // Reimport button
-            if (GUILayout.Button("Reimport from CSV", GUILayout.Height(30)))
+            if (GUILayout.Button("从 PlacedEvents.csv 重新导入", GUILayout.Height(26)))
             {
                 PlacedEventCsvImporter.ImportFromCsv();
             }
@@ -37,26 +37,23 @@ namespace GenBall.Event.Editor
             // Read-only entry list
             if (table.entries.Count > 0)
             {
-                EditorGUILayout.LabelField("Entries (read-only — edit the CSV):", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField("编辑 Assets/Editor/Configs/PlacedEvents.csv 后重新导入", EditorStyles.wordWrappedMiniLabel);
                 EditorGUI.indentLevel++;
-                EditorGUI.BeginDisabledGroup(true);
                 for (int i = 0; i < table.entries.Count; i++)
                 {
                     var e = table.entries[i];
+                    if (e == null) continue;
                     EditorGUILayout.BeginHorizontal();
-                    EditorGUILayout.LabelField($"[{e.id}]", GUILayout.Width(70));
-                    EditorGUILayout.LabelField(e.displayName, GUILayout.Width(120));
-                    EditorGUILayout.LabelField(e.name, GUILayout.Width(140));
-                    var paramLabel = string.IsNullOrEmpty(e.defaultParamType) ? "(none)" : e.defaultParamType;
-                    EditorGUILayout.LabelField(paramLabel);
+                    var label = $"[{e.id}]  {e.displayName}  {e.name}";
+                    EditorGUILayout.LabelField(new GUIContent(label, e.defaultParamType), GUILayout.MinWidth(80));
+                    EditorGUILayout.LabelField(e.id == GenBall.Map.SceneEventOrchestrator.SpawnEnemyId ? "可执行" : "未接入", GUILayout.Width(80));
                     EditorGUILayout.EndHorizontal();
                 }
-                EditorGUI.EndDisabledGroup();
                 EditorGUI.indentLevel--;
             }
             else
             {
-                EditorGUILayout.HelpBox("No entries. Click 'Reimport from CSV' to load placed events.", MessageType.Warning);
+                EditorGUILayout.HelpBox("事件表为空，请从 CSV 导入。", MessageType.Warning);
             }
         }
     }

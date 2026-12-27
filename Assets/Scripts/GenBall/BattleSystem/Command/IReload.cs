@@ -4,5 +4,6 @@ namespace GenBall.BattleSystem.Command
     {
         bool IsReloading { get; }
         void Reload(ReloadCommand cmd);
+        void CancelReload() { }
     }
 }

@@ -20,11 +20,10 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
         private string _namespaceName = "GenBall.UI";
         private bool _generateView = true;
         private bool _generateLogic = true;
-        private bool _forceOverwrite = false;
         private Vector2 _scrollPos;
         private string _statusMessage = "";
 
-        private readonly string[] _formTypeOptions = { "Persistent", "Popup", "Transition" };
+        private readonly string[] _formTypeOptions = { "Persistent", "Popup", "Transition", "WorldSpace" };
 
         [MenuItem("Window/UI Code Generator")]
         public static void ShowWindow()
@@ -55,13 +54,13 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
             GUILayout.Label("UI Code Generator", EditorStyles.boldLabel);
 
             EditorGUILayout.HelpBox(
-                "Tip: For a faster workflow, attach a UiViewBinding component " +
-                "to your prefab and use its Inspector directly — no need for this window.",
+                "此窗口生成 Form 脚本。要写入控件引用或生成 Part，请在预制体的 UiViewBinding 检视器中扫描并生成。",
                 MessageType.Info);
 
             GUILayout.Space(10);
 
             // -- Config --
+            EditorGUI.BeginChangeCheck();
             EditorGUILayout.BeginHorizontal();
             _config = (UiBindingConfig)EditorGUILayout.ObjectField(
                 "Binding Config", _config, typeof(UiBindingConfig), false);
@@ -72,10 +71,9 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
             EditorGUILayout.EndHorizontal();
 
             // -- Prefab --
-            EditorGUI.BeginChangeCheck();
             _prefab = (GameObject)EditorGUILayout.ObjectField(
                 "Source Prefab", _prefab, typeof(GameObject), false);
-            if (EditorGUI.EndChangeCheck() && _prefab != null)
+            if (EditorGUI.EndChangeCheck())
             {
                 AutoScan();
             }
@@ -146,28 +144,25 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
                 GUILayout.Label("Generation Options", EditorStyles.boldLabel);
                 _generateView = EditorGUILayout.Toggle("Generate View", _generateView);
                 _generateLogic = EditorGUILayout.Toggle("Generate Logic", _generateLogic);
-                _forceOverwrite = EditorGUILayout.Toggle("Force Overwrite", _forceOverwrite);
 
                 GUILayout.Space(10);
 
                 // -- Generate Button --
-                if (GUILayout.Button("Generate Code", GUILayout.Height(40)))
+                if (GUILayout.Button("预览并生成代码…", GUILayout.Height(40)))
                 {
                     GenerateCode();
                 }
 
-                // -- Status --
-                if (!string.IsNullOrEmpty(_statusMessage))
-                {
-                    EditorGUILayout.HelpBox(_statusMessage, MessageType.Info);
-                }
             }
+            if (!string.IsNullOrEmpty(_statusMessage))
+                EditorGUILayout.HelpBox(_statusMessage, _statusMessage.StartsWith("未生成") ? MessageType.Error : MessageType.Info);
 
             EditorGUILayout.EndScrollView();
         }
 
         private void AutoScan()
         {
+            _scanResult = null;
             _statusMessage = "";
 
             if (_prefab == null) return;
@@ -186,6 +181,9 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
 
             _scanResult = UiPrefabScanner.Scan(_prefab, _config, prefabPath);
             _formName = _scanResult.formName;
+            _namespaceName = _config.defaultNamespace;
+            var binding = _prefab.GetComponent<UiViewBinding>();
+            if (binding) _formType = binding.formType.ToString();
 
             _statusMessage = $"Scanned: {_scanResult.bindings.Count} binding(s) found.";
         }
@@ -213,6 +211,15 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
             try
             {
                 var outputDir = Path.Combine(_config.outputBasePath, _formName);
+                if (!_prefab || AssetDatabase.GetAssetPath(_prefab) != _scanResult.prefabPath ||
+                    _scanResult.bindings.Any(b => b.included && !b.targetComponent))
+                    throw new InvalidOperationException("预制体或绑定组件已变化，请重新扫描。");
+                var binding = _prefab.GetComponent<UiViewBinding>();
+                if (binding && binding.viewType == UiViewBinding.ViewType.Part)
+                    throw new InvalidOperationException("此预制体是 Part，请在 UiViewBinding 检视器中生成，避免覆盖为 Form。");
+                var preview = UiBindingCodeGenerator.Preview(outputDir, _formName, _namespaceName,
+                    _scanResult.bindings, _generateView, _generateLogic);
+                if (!EditorUtility.DisplayDialog("确认生成范围", preview, "生成", "取消")) return;
                 if (!Directory.Exists(outputDir))
                     Directory.CreateDirectory(outputDir);
 
@@ -253,16 +260,11 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
                 }
 
                 AssetDatabase.Refresh();
-                _statusMessage = $"Code generated successfully for {_formName}.\nOutput: {outputDir}";
-
-                EditorUtility.DisplayDialog(
-                    "Code Generation Complete",
-                    $"Generated View and Logic for '{_formName}'.\n\nOutput directory:\n{outputDir}",
-                    "OK");
+                _statusMessage = $"已生成 {_formName}\n{preview}";
             }
             catch (Exception e)
             {
-                _statusMessage = $"Error: {e.Message}";
+                _statusMessage = $"未生成完成。{e.Message}";
                 Debug.LogError($"[UiCodeGenerator] Generation failed: {e}");
             }
         }
@@ -303,6 +305,7 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
             AssetDatabase.CreateAsset(config, path);
             AssetDatabase.SaveAssets();
             _config = config;
+            AutoScan();
 
             _statusMessage = $"Created new config at: {path}";
         }

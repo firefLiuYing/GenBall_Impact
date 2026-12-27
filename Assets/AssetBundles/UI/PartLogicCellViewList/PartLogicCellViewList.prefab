@@ -255,7 +255,14 @@ MonoBehaviour:
   namespaceName: GenBall.UI
   outputPath: 
   generateTarget: 0
-  bindings: []
+  bindings:
+  - gameObjectName: ScrollView
+    componentType: ScrollRect
+    fullTypeName: UnityEngine.UI.ScrollRect
+    propertyName: ScrollView
+    childPath: ScrollView
+    component: {fileID: 5016842375497177121}
+    included: 1
 --- !u!114 &6060806075735370877
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -305,7 +312,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 100, y: 100}
+  m_SizeDelta: {x: 100, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &3940458043058267672
 MonoBehaviour:

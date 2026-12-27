@@ -1,9 +1,12 @@
 using System;
 using GenBall.BattleSystem.Character;
 using GenBall.BattleSystem.Command;
+using GenBall.BattleSystem.Executors;
+using GenBall.Event;
 using GenBall.Framework.Entity;
 using GenBall.Player;
 using UnityEngine;
+using Yueyn.Event;
 using Yueyn.Main;
 
 namespace GenBall.BattleSystem.Framework
@@ -28,6 +31,12 @@ namespace GenBall.BattleSystem.Framework
 
         public CommandDispatcherComponent Dispatcher { get; set; }
 
+        /// <summary>
+        /// True while the player is in an interaction mode (e.g., bonfire UI).
+        /// When locked, all input handlers and LogicUpdate are short-circuited.
+        /// </summary>
+        public bool IsInputLocked { get; private set; }
+
         public PlayerDecisionLayer(BattleEntity entity, IPlayerInputEvents inputEvents)
         {
             _entity = entity;
@@ -46,7 +55,39 @@ namespace GenBall.BattleSystem.Framework
                 _input.OnAbilitySecondary += HandleAbilitySecondary;
                 _input.OnAbilityWheel += HandleAbilityWheel;
             }
+
+            // Subscribe to input lock events from CEventRouter
+            CEventRouter.Instance.Subscribe((int)GlobalEventId.InputLocked, OnInputLocked);
+            CEventRouter.Instance.Subscribe((int)GlobalEventId.InputUnlocked, OnInputUnlocked);
         }
+
+        /// <summary>
+        /// Unsubscribe from CEventRouter events. Must be called before the layer is discarded.
+        /// </summary>
+        public void Cleanup()
+        {
+            if (_input != null)
+            {
+                _input.OnJump -= HandleJump;
+                _input.OnDash -= HandleDash;
+                _input.OnFire -= HandleFire;
+                _input.OnReload -= HandleReload;
+                _input.OnSwitchWeapon -= HandleSwitchWeapon;
+                _input.OnInteract -= HandleInteract;
+                _input.OnScroll -= HandleScroll;
+                _input.OnAbilitySecondary -= HandleAbilitySecondary;
+                _input.OnAbilityWheel -= HandleAbilityWheel;
+            }
+            CEventRouter.Instance.Unsubscribe((int)GlobalEventId.InputLocked, OnInputLocked);
+            CEventRouter.Instance.Unsubscribe((int)GlobalEventId.InputUnlocked, OnInputUnlocked);
+        }
+
+        private void OnInputLocked()
+        {
+            IsInputLocked = true;
+            _entity?.Get<WeaponAttackExecutor>()?.Cancel();
+        }
+        private void OnInputUnlocked() => IsInputLocked = false;
 
         // ================================================================
         // Continuous inputs (polled each frame)
@@ -54,6 +95,8 @@ namespace GenBall.BattleSystem.Framework
 
         public void LogicUpdate(float deltaTime)
         {
+            if (IsInputLocked) return;
+
             ResolveDispatcher();
             if (_dispatcher == null) return;
 
@@ -88,6 +131,7 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleJump(ButtonState state)
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null) return;
 
@@ -109,6 +153,7 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleDash(ButtonState state)
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null || state != ButtonState.Down) return;
             if (_dashCooldownTimer > 0f) return;
@@ -122,13 +167,15 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleFire(ButtonState state)
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null) return;
-            _dispatcher.Issue(new AttackCommand(0, state));
+            _dispatcher.Issue(new AttackCommand(0, state, isPlayerFire: true));
         }
 
         private void HandleReload(ButtonState state)
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null || state != ButtonState.Down) return;
             _dispatcher.Issue(new ReloadCommand());
@@ -136,13 +183,16 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleSwitchWeapon(ButtonState state)
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null || state != ButtonState.Down) return;
+            if (_entity?.Get<WeaponAttackExecutor>()?.CanSwitch == false) return;
             _dispatcher.Issue(new SwitchWeaponCommand());
         }
 
         private void HandleInteract()
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null) return;
             _dispatcher.Issue(new InteractCommand(InteractAction.Trigger));
@@ -150,6 +200,7 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleScroll(float delta)
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null || delta == 0) return;
             _dispatcher.Issue(new InteractCommand(
@@ -158,6 +209,7 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleAbilitySecondary(ButtonState state)
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null) return;
             _dispatcher.Issue(new AbilitySecondaryCommand(state));
@@ -165,6 +217,7 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleAbilityWheel(ButtonState state)
         {
+            if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null) return;
 

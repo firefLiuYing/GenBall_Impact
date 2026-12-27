@@ -102,6 +102,7 @@ namespace Yueyn.UI
             {
                 Debug.LogError($"[UIManager] Prefab does not have UIFormScript: {prefabPath}");
                 UnityEngine.Object.Destroy(go);
+                CResourceManager.Instance.Unload(prefabPath);
                 return -1;
             }
 
@@ -163,6 +164,7 @@ namespace Yueyn.UI
                 onLoadSuccess: obj =>
                 {
                     prefab = obj as GameObject;
+                    if (!prefab) CResourceManager.Instance.Unload(prefabPath);
                     loadComplete = true;
                 },
                 onLoadFailed: error =>
@@ -190,6 +192,7 @@ namespace Yueyn.UI
             {
                 Debug.LogError($"[UIManager] Prefab does not have UIFormScript: {prefabPath}");
                 UnityEngine.Object.Destroy(go);
+                CResourceManager.Instance.Unload(prefabPath);
                 onComplete?.Invoke(-1, null);
                 yield break;
             }
@@ -245,6 +248,8 @@ namespace Yueyn.UI
             // 注销
             _allForms.Remove(formId);
             _pathToFormId.Remove(form.PrefabPath);
+            // Unload(false) keeps the instantiated view alive through its exit animation.
+            CResourceManager.Instance.Unload(form.PrefabPath);
 
             // Popup 层重新计算排序
             UpdatePopupSortOrder();

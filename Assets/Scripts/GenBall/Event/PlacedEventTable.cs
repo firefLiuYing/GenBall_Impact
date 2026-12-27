@@ -17,18 +17,22 @@ namespace GenBall.Event
         /// Validate that no placed event IDs conflict with GlobalEventId enum values
         /// or duplicate each other. Returns null if valid, error message otherwise.
         /// </summary>
-        public string ValidateNoConflicts()
+        public string ValidateNoConflicts() => ValidateIds(entries);
+
+        public static string ValidateIds(IEnumerable<PlacedEventEntry> events)
         {
             var enumValues = new HashSet<int>(
                 System.Enum.GetValues(typeof(GlobalEventId)).Cast<int>());
 
             var seenIds = new HashSet<int>();
-            foreach (var e in entries)
+            foreach (var e in events)
             {
+                if (e == null || e.id <= 0)
+                    return "事件表有空行或无效编号。请检查 PlacedEvents.csv 并重新导入。";
                 if (enumValues.Contains(e.id))
-                    return $"PlacedEvent [{e.id}] {e.name} conflicts with GlobalEventId enum value.";
+                    return $"[{e.id}] {e.name} 与全局事件编号冲突。请改用空闲编号并重新导入 PlacedEvents.csv。";
                 if (!seenIds.Add(e.id))
-                    return $"Duplicate PlacedEvent id: {e.id}";
+                    return $"事件编号 {e.id} 重复。请在 PlacedEvents.csv 中分配唯一编号后重新导入。";
             }
             return null;
         }

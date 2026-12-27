@@ -18,9 +18,7 @@ namespace GenBall.BattleSystem.Weapons.Components
         private IAmmoSystem _ammo;
 
         private ButtonState _currentState = ButtonState.None;
-        private ButtonState _previousState = ButtonState.None;
         private float _cooldownTimer;
-        private bool _ammoWasInsufficient;
 
         private const string StatFireInterval = "FireInterval";
         private const string StatAmmo = "AmmoCount";
@@ -38,78 +36,47 @@ namespace GenBall.BattleSystem.Weapons.Components
 
         // ======== IWeaponTrigger ========
 
-        public void SetTriggerState(ButtonState newState)
+        public void SetTriggerState(ButtonState state)
         {
-            if (newState == _currentState) return;
-
-            _previousState = _currentState;
-            _currentState = newState;
-
-            ResolveAmmo();
-
-            // Immediate fire on state change (SemiAuto/Shotgun on Down, Charge on Up)
-            var request = _behavior?.Evaluate(_currentState, stateChangedThisFrame: true, 0f, _ammo);
-            if (request != null)
-            {
-                ExecuteFire(request.Value);
-                _cooldownTimer = 0f;
-            }
+            if (_currentState == state) return;
+            _currentState = state;
+            Evaluate(true, 0f);
         }
 
-        // Firing does not block movement — old WeaponExecutor returned false always.
-        public bool IsFiring => false;
-
-        // ======== IEntityLogicUpdate ========
+        public bool IsFiring => _currentState == ButtonState.Down || _currentState == ButtonState.Hold;
 
         public void LogicUpdate(float deltaTime)
         {
-            _cooldownTimer += deltaTime;
-
-            if (_cooldownTimer < FireInterval)
+            _cooldownTimer = System.Math.Max(0f, _cooldownTimer - deltaTime);
+            if (!_weapon.gameObject.activeInHierarchy)
+            {
+                _currentState = ButtonState.None;
                 return;
-
-            ResolveAmmo();
-
-            bool stateChanged = _currentState != _previousState;
-
-            // When ammo was insufficient but is now available (reload completed),
-            // force a state change so semi-auto weapons re-trigger while trigger is held
-            if (_ammoWasInsufficient && HasSufficientAmmo())
-            {
-                _ammoWasInsufficient = false;
-                stateChanged = true;
             }
 
-            var request = _behavior?.Evaluate(_currentState, stateChanged, deltaTime, _ammo);
-
-            _previousState = _currentState;
-
-            if (request != null)
-            {
-                ExecuteFire(request.Value);
-                _cooldownTimer = 0f;
-            }
+            Evaluate(false, deltaTime);
         }
 
-        // ======== Internal ========
+        private void Evaluate(bool changed, float deltaTime)
+        {
+            ResolveAmmo();
+            if (_ammo is WeaponMagazineExecutor { IsReloading: true }) return;
+            var request = _behavior?.Evaluate(_currentState, changed, deltaTime, _ammo);
+            if (!request.HasValue || _cooldownTimer > 0.00001f) return;
+            ExecuteFire(request.Value);
+        }
 
         private void ExecuteFire(FireRequest request)
         {
-            // Check ammo from stats directly (not through interface)
             var stats = _weapon.Get<StatComponent>();
             if (stats == null) return;
 
             if (stats.HasStat(StatAmmo))
             {
-                // Magazine weapon: check AmmoCount
+                // One trigger pull spends one round, including multi-pellet shells.
                 int ammo = (int)stats.GetValue(StatAmmo);
-                if (ammo < request.BulletCount)
-                {
-                    _ammoWasInsufficient = true;
-                    return;
-                }
-                _ammoWasInsufficient = false;
-                stats.SetBase(StatAmmo, ammo - request.BulletCount);
+                if (ammo < 1) return;
+                stats.SetBase(StatAmmo, ammo - 1);
             }
             else if (stats.HasStat(StatHeatPerShot))
             {
@@ -122,7 +89,9 @@ namespace GenBall.BattleSystem.Weapons.Components
             }
             // Infinite ammo: no check needed
 
+            _cooldownTimer = FireInterval;
             _weapon.Get<WeaponFireExecutor>()?.Fire(request);
+            _weapon.GetComponent<WeaponAssembly>()?.PlayShot();
         }
 
         private void ResolveAmmo()
@@ -131,12 +100,5 @@ namespace GenBall.BattleSystem.Weapons.Components
                 _weapon.TryGet<IAmmoSystem>(out _ammo);
         }
 
-        private bool HasSufficientAmmo()
-        {
-            var stats = _weapon.Get<StatComponent>();
-            if (stats == null) return false;
-            if (!stats.HasStat(StatAmmo)) return true; // no magazine stat = infinite ammo
-            return (int)stats.GetValue(StatAmmo) > 0;
-        }
     }
 }

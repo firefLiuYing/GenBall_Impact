@@ -38,6 +38,7 @@ namespace GenBall.Procedure.Execute
         private void OnSceneUnloaded(Scene scene)
         {
             _orchestrator?.UnregisterAll();
+            _orchestrator = null;
         }
 
         public void ExecuteSceneSetup(SceneInitContext context)
@@ -86,6 +87,11 @@ namespace GenBall.Procedure.Execute
             // at runtime they are replaced by dynamically spawned instances.
             CleanupDynamicPlaceables();
 
+            if (_playerSystem.Player && _playerSystem.Player.scene.name == "YueynTestMap" &&
+                SystemRepository.Instance.GetSystem<ILaunchSystem>() is LaunchSystemDefault launch &&
+                launch.PendingGameStartContext?.IsNewGame == true)
+                _playerSystem.Player.AddComponent<WeaponTrial>();
+
             // Notify: scene is fully ready, player can start playing.
             CEventRouter.Instance.FireNow((int)GlobalEventId.SceneReady);
             Debug.Log("[SceneExecutorSystem] Scene setup complete, SceneReady fired.");
@@ -123,7 +129,7 @@ namespace GenBall.Procedure.Execute
                         continue;
                     }
 
-                    var prefab = CResourceManager.Instance.LoadSync<GameObject>(path);
+                    var prefab = CResourceManager.Instance.LoadForScene<GameObject>(path);
                     if (prefab == null)
                     {
                         Debug.LogWarning($"[SceneExecutorSystem] Bonfire prefab not found at: {path}");
@@ -255,25 +261,7 @@ namespace GenBall.Procedure.Execute
             var enemyUnitModels = _sceneSystem.GetAllUnKilledEnemyModel(sceneName);
             foreach (var enemyUnitModel in enemyUnitModels)
             {
-                if (!EnemyPrefabRegistry.TryGetPath(enemyUnitModel.enemyType, out var path))
-                {
-                    Debug.LogWarning($"[SceneExecutorSystem] No prefab path registered for enemy type: {enemyUnitModel.enemyType}");
-                    continue;
-                }
-
-                var prefab = CResourceManager.Instance.LoadSync<GameObject>(path);
-                var go = Object.Instantiate(prefab, enemyUnitModel.spawnPosition, enemyUnitModel.spawnRotation);
-
-                var configRef = go.GetComponent<EnemyConfigReference>();
-                EnemyConfigSo config = configRef?.Config;
-                EnemyAIConfigSo aiConfig = configRef?.AiConfig;
-
-                if (config == null)
-                {
-                    config = ScriptableObject.CreateInstance<EnemyConfigSo>();
-                }
-
-                EnemyEntityFactory.AssembleEnemy(go, config, aiConfig);
+                SceneEventOrchestrator.SpawnEnemy(enemyUnitModel.ToSpawnParams());
             }
         }
     }

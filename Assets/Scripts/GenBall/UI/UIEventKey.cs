@@ -49,5 +49,22 @@ namespace GenBall.UI
 
         /// <summary>GM Console 关闭请求</summary>
         GMConsole_Close = 21,
+
+        // ===== BonfireForm (40-49) =====
+
+        /// <summary>菜单项被点击，参数 BonfireMenuAction</summary>
+        BonfireForm_ItemClicked = 40,
+
+        /// <summary>请求关闭 BonfireForm（ESC 或距离超限）</summary>
+        BonfireForm_CloseRequested = 41,
+
+        /// <summary>导航到上一个菜单项</summary>
+        BonfireForm_NavigateUp = 42,
+
+        /// <summary>导航到下一个菜单项</summary>
+        BonfireForm_NavigateDown = 43,
+
+        /// <summary>确认当前选中菜单项</summary>
+        BonfireForm_Confirm = 44,
     }
 }

@@ -11,8 +11,11 @@ namespace GenBall.Enemy
     {
         [SerializeField] private EnemyConfigSo config;
         [SerializeField] private EnemyAIConfigSo aiConfig;
+        [SerializeField, Tooltip("只缩放这个模型节点，不要包含物理碰撞体")]
+        private Transform visualRoot;
 
         public EnemyConfigSo Config => config;
         public EnemyAIConfigSo AiConfig => aiConfig;
+        public Transform VisualRoot => visualRoot;
     }
 }

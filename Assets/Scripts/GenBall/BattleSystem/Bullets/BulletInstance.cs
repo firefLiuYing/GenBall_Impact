@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using GenBall.Framework.Config;
 using GenBall.Framework.Entity;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Yueyn.Main;
 
 namespace GenBall.BattleSystem.Bullets
@@ -16,6 +17,7 @@ namespace GenBall.BattleSystem.Bullets
     {
         // ── Identity ──
         public int Id { get; private set; }
+        internal Scene Scene { get; private set; }
         private static int _nextId = 1;
 
         // ── Runtime state ──
@@ -63,6 +65,7 @@ namespace GenBall.BattleSystem.Bullets
         public void Init(BulletFireParams fireParams, BulletConfigEntry config, BulletVisual visual, Action<BulletInstance> returnToPool)
         {
             Id = _nextId++;
+            Scene = visual ? visual.gameObject.scene : SceneManager.GetActiveScene();
             Config = config;
             Source = fireParams.Source;
             Position = fireParams.LogicOrigin;
@@ -129,10 +132,7 @@ namespace GenBall.BattleSystem.Bullets
                 }
             }
 
-            // 2. Update position
-            Position += Velocity * deltaTime;
-
-            // 3. Detection
+            // Sweep from the previous position so the first step is not a blind spot.
             var hit = Detection?.Detect(Position, Direction, FinalRadius, FinalSpeed,
                 deltaTime, DefaultTargetMask, HitTargetIds);
 
@@ -157,6 +157,7 @@ namespace GenBall.BattleSystem.Bullets
             }
 
             // 5. Lifetime check
+            Position += Velocity * deltaTime;
             if (ElapsedTime >= Config.MaxLifetime)
             {
                 Recycle();
@@ -189,11 +190,12 @@ namespace GenBall.BattleSystem.Bullets
             entitySystem?.RemoveFrameUpdate(this);
 
             // Recycle visual
-            if (Visual != null)
-            {
-                Visual.OnRecycle();
-                Visual = null;
-            }
+            if (Visual) Visual.OnRecycle();
+
+            // The owner needs the scene and prefab to return the view to the right pool.
+            _returnToPool?.Invoke(this);
+            _returnToPool = null;
+            Visual = null;
 
             // Clear references
             Source = null;
@@ -203,9 +205,6 @@ namespace GenBall.BattleSystem.Bullets
             MovementModifiers = null;
             HitTargetIds.Clear();
 
-            // Return to pool
-            _returnToPool?.Invoke(this);
-            _returnToPool = null;
         }
 
         // ======== Private helpers ========

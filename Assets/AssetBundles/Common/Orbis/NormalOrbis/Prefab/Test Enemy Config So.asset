@@ -23,6 +23,8 @@ MonoBehaviour:
   dashSpeed: 10
   preparationTime: 0.3
   chargingTime: 0.2
+  attackSpacing: 0.55
+  landingRecovery: 0.7
   flyHeightOffset: 1.5
   dashHeightOffset: 1
   reboundForce: 5

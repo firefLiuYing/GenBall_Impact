@@ -32,11 +32,7 @@ namespace GenBall.Event.Editor
                 return;
             }
 
-            var table = GetOrCreateTable();
-            table.entries = entries;
-
-            // Validate
-            var conflictError = table.ValidateNoConflicts();
+            var conflictError = PlacedEventTable.ValidateIds(entries);
             if (conflictError != null)
             {
                 Debug.LogError($"[PlacedEventCsvImporter] Validation failed: {conflictError}");
@@ -45,9 +41,12 @@ namespace GenBall.Event.Editor
                 return;
             }
 
+            var table = GetOrCreateTable();
+            Undo.RegisterCompleteObjectUndo(table, "导入场景事件");
+            table.entries = entries;
             EditorUtility.SetDirty(table);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
+            AssetDatabase.SaveAssetIfDirty(table);
+            EventAdapterDrawer.ClearEventCache();
 
             Debug.Log($"[PlacedEventCsvImporter] Imported {entries.Count} placed events from CSV.");
             EditorUtility.DisplayDialog("Placed Event Import",
@@ -74,14 +73,14 @@ namespace GenBall.Event.Editor
                 var fields = ParseCsvLine(line);
                 if (fields.Length < 3)
                 {
-                    Debug.LogWarning($"[PlacedEventCsvImporter] Skipping line {i + 1}: insufficient fields.");
-                    continue;
+                    Debug.LogError($"[PlacedEventCsvImporter] 第 {i + 1} 行缺少字段，已取消导入。");
+                    return null;
                 }
 
                 if (!int.TryParse(fields[0].Trim(), out var id))
                 {
-                    Debug.LogWarning($"[PlacedEventCsvImporter] Skipping line {i + 1}: invalid ID '{fields[0]}'.");
-                    continue;
+                    Debug.LogError($"[PlacedEventCsvImporter] 第 {i + 1} 行编号 '{fields[0]}' 无效，已取消导入。");
+                    return null;
                 }
 
                 var entry = new PlacedEventEntry

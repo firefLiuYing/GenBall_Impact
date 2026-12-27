@@ -43,6 +43,14 @@ namespace GenBall.BattleSystem.Weapons.Components.Ammo
 
         public bool IsReloading => _isReloading;
 
+        public void CancelReload()
+        {
+            if (!_isReloading) return;
+            _isReloading = false;
+            _reloadTimer = 0f;
+            CEventRouter.Instance.FireNow((int)GlobalEventId.MagazineInfoChange, GetDisplayInfo());
+        }
+
         // ======== IEntityLogicUpdate ========
 
         public void LogicUpdate(float deltaTime)

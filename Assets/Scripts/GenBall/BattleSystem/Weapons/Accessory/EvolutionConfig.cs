@@ -1,49 +1,21 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using UnityEditor;
 using UnityEngine;
 
 namespace GenBall.BattleSystem.Weapons.Accessory
 {
-    public class EvolutionConfig:ScriptableObject
+    public class EvolutionConfig : ScriptableObject
     {
-        public List<EvolutionStageConfig> stageConfigs=new();
+        public List<EvolutionStageConfig> stageConfigs = new();
     }
 
-    [Serializable,StructLayout(LayoutKind.Auto)]
-    public struct EvolutionStageConfig
+    [Serializable]
+    public class EvolutionStageConfig
     {
+        public WeaponId weaponId;
+        public string displayName;
         public int maxLoad;
+        [Min(0), Tooltip("ç´¯è®¡è¿›åŒ–ç‚¹ï¼Œæ¢æžªåŽä¿ç•™")]
         public int needKillPoints;
-    }
-    public static class EvolutionConfigProvider
-    {
-        private const string ConfigPath = "Assets/AssetBundles/Config/EvolutionConfig.asset";
-        private static EvolutionConfig _cachedConfig;
-        #if UNITY_EDITOR
-        public static EvolutionConfig GetOrCreateConfig()
-        {
-            if(_cachedConfig!=null)  return _cachedConfig;
-            var guids=AssetDatabase.FindAssets("t:EvolutionConfig");
-            if (guids.Length > 1)
-            {
-                Debug.LogError("gzp ·¢ÏÖ¶à¸öEvolutionConfig£¬ÇëÖ»±£ÁôÒ»¸ö");
-                return null;
-            }
-            if (guids.Length == 1)
-            {
-                var path=AssetDatabase.GUIDToAssetPath(guids[0]);
-                _cachedConfig= AssetDatabase.LoadAssetAtPath<EvolutionConfig>(path);
-                return _cachedConfig;
-            }
-            var config=ScriptableObject.CreateInstance<EvolutionConfig>();
-            AssetDatabase.CreateAsset(config,ConfigPath);
-            AssetDatabase.SaveAssets();
-            Debug.Log("gzp ÒÑ×Ô¶¯´´½¨EvolutionConfig");
-            _cachedConfig = config;
-            return _cachedConfig;
-        }
-        #endif
     }
 }

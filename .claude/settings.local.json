@@ -178,7 +178,18 @@
       "mcp__codegraph__codegraph_explore",
       "Bash(codegraph status *)",
       "Bash(sqlite3 .codegraph/codegraph.db \"SELECT path FROM files LIMIT 20;\")",
-      "Bash(sqlite3 *)"
+      "Bash(sqlite3 *)",
+      "Skill(update-config)",
+      "Bash(powershell -Command \"[System.Media.SystemSounds]::Asterisk.Play\\(\\)\")",
+      "Bash(powershell -WindowStyle Hidden -Command 'Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $n=New-Object System.Windows.Forms.NotifyIcon; $n.Icon=[System.Drawing.SystemIcons]::Information; $n.BalloonTipTitle='\\\\''Claude Code'\\\\''; $n.BalloonTipText='\\\\''需要你的操作'\\\\''; $n.Visible=1; $n.ShowBalloonTip\\(5000\\); Start-Sleep 7; $n.Dispose\\(\\)')",
+      "Bash(cmd /c start \"\" wscript.exe //Nologo \"C:\\\\Users\\\\16897\\\\.claude\\\\scripts\\\\notify.vbs\")",
+      "Bash(wscript.exe //Nologo \"C:\\\\Users\\\\16897\\\\.claude\\\\scripts\\\\notify.vbs\")",
+      "Bash(powershell -Command \"[System.Windows.Forms.MessageBox]::Show\\('需要你的操作', 'Claude Code', 'OK', 'Information'\\)\" 2>&1)",
+      "Bash(msg 16897 *)",
+      "Bash(cmd //c \"msg 16897 Claude需要你的操作\" 2>&1)",
+      "Bash(powershell -Command 'Start-Process powershell -ArgumentList '\\\\''-WindowStyle Hidden -NoProfile -Command'\\\\'', '\\\\''Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $n=New-Object System.Windows.Forms.NotifyIcon; $n.Icon=[System.Drawing.SystemIcons]::Information; $n.BalloonTipTitle=\"\"Claude Code\"\"; $n.BalloonTipText=\"\"需要你的操作\"\"; $n.Visible=1; $n.ShowBalloonTip\\(8000\\); Start-Sleep 10; $n.Dispose\\(\\)'\\\\''')",
+      "Bash(powershell -ExecutionPolicy Bypass -File \"C:\\\\Users\\\\16897\\\\.claude\\\\scripts\\\\notify.ps1\")",
+      "Bash(powershell -Command \"Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.MessageBox]::Show\\('Can you see this popup?', 'Test', 'OK', 'Information'\\)\")"
     ]
   },
   "enableAllProjectMcpServers": true,

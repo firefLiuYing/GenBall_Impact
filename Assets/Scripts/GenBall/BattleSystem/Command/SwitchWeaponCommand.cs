@@ -17,6 +17,7 @@ namespace GenBall.BattleSystem.Command
         public int InterruptPriority => 3;
         public int AntiInterruptPriority => 4;
         public bool Bufferable => false;
+        public bool BlocksMove => false;
 
         /// <param name="weaponSlot">Target weapon slot index, or -1 for "next weapon"</param>
         public SwitchWeaponCommand(int weaponSlot = -1)

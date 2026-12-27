@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using GenBall.Framework.Config;
+using GenBall.Map;
+using GenBall.BattleSystem.Weapons.Accessory;
 using GenBall.Player;
 using UnityEngine;
 using Yueyn.Main;
@@ -46,7 +48,11 @@ namespace GenBall.Procedure.Game
         private GameStartContext PrepareNewGame()
         {
             // Set default provider state (in memory only, no disk write)
-            SetProviderDefaults();
+            var scene = GetStartSceneName();
+            var startPoint = _configProvider.GetConfig<SceneConfigCollection>()?.scenes
+                .FirstOrDefault(s => s.sceneName == scene)?.defaultSavePointId ?? 0;
+            SetProviderDefaults(scene, startPoint);
+            SystemRepository.Instance.GetSystem<IEvolutionSystem>()?.ResetProgress();
 
             // New games don't have a save index until first save
             _gameManager.CurSaveIndex = -1;
@@ -58,8 +64,8 @@ namespace GenBall.Procedure.Game
 
             return new GameStartContext
             {
-                TargetSceneName = GetStartSceneName(),
-                TargetSavePointIndex = 0,
+                TargetSceneName = scene,
+                TargetSavePointIndex = startPoint,
                 GameData = gameData,
                 IsNewGame = true,
             };
@@ -139,13 +145,15 @@ namespace GenBall.Procedure.Game
             };
         }
 
-        private void SetProviderDefaults()
+        private void SetProviderDefaults(string scene, int startPoint)
         {
+            if (_gameManager.GetProvider("Map") is MapSaveDataProvider map)
+                map.RuntimeData.unlockedScenes = new List<SceneSaveData>();
             var playerProvider = _gameManager.GetProvider("Player") as PlayerSaveDataProvider;
             if (playerProvider != null)
             {
-                playerProvider.RuntimeData.lastSceneName = GetStartSceneName();
-                playerProvider.RuntimeData.lastSavePointIndex = 0;
+                playerProvider.RuntimeData.lastSceneName = scene;
+                playerProvider.RuntimeData.lastSavePointIndex = startPoint;
             }
         }
 

@@ -226,16 +226,32 @@ CommandDispatcherComponent、DecisionLayer (Player/Enemy)、EventDispatcherCompo
 - [x] D-3e1e：`UiViewBinding` + 代码生成器 — `FormTypeEnum` 加 `WorldSpace`；`EnsurePrefabComponents()` 对 WorldSpace 表单跳过 CanvasScaler 添加
 - [x] D-3e1f：编译验证 + 现有屏幕空间 UI 回归（确保 StartForm/LoadingForm/MainHud 不受影响）
 
-##### D-3e-2：BonfireForm 实现（Assets/Scripts/GenBall/UI/BonfireForm/）
+##### D-3e-2：BonfireForm 实现（Assets/Scripts/GenBall/UI/BonfireForm/）✅（2026-07-11）
 
-- [ ] D-3e2a：`BonfireForm.prefab` — World Space Canvas，全息视觉效果（透明/发光材质），定位在存档点前方
-- [ ] D-3e2b：`BonfireFormView` + `BonfireFormLogic` — WorldSpace FormType，UI 事件绑定
-- [ ] D-3e2d：菜单项 — "休息"按钮（调 `GameManager.SaveGame()` + 战斗状态重置）
-- [ ] D-3e2e：子系统入口占位 — 配装/技能树/配件 按钮（灰显，文字提示"开发中"）
-- [ ] D-3e2f：关闭交互 — 远离存档点自动关闭 / 按 ESC 关闭
-- [ ] D-3e2g：`IInteractSystem` 集成 — 超出交互范围自动关闭菜单
+- [x] D-3e2a：`BonfireForm.prefab` + `BonfireMenuItem.prefab` — World Space Canvas + Part cell prefab（MCP 创建）
+- [x] D-3e2b：`BonfireFormView` + `BonfireFormLogic` + `BonfireMenuItemPartLogic` + `BonfireMenuItemPartView` — WorldSpace FormType，CellViewList 数据驱动菜单
+- [x] D-3e2d：菜单项 — "休息"按钮（调 `GameManager.SaveGame()` + `PlayerRested` 事件）
+- [x] D-3e2e：子系统入口占位 — 配装/技能树/配件 按钮（灰显，IsEnabled=false）
+- [x] D-3e2f：关闭交互 — 远离存档点自动关闭（距离检测协程）/ 按 ESC 关闭
+- [x] D-3e2g：`IInteractSystem` 集成 — 超出交互范围自动关闭菜单
+- [x] D-3e2x：PhysicsRaycaster — `CameraSystemDefault.Init()` 中添加
 
 > 依赖：D-3d（存档点状态 ✅）、D-3e-1（UI 框架层改造 ✅）、CellViewList 通用列表组件 ✅
+
+##### D-3e-3：全息交互模式重设计 🔄
+
+**目标**：将 BonfireForm 从"广告牌+自由移动"改为 Death Stranding 式全息交互——锁操作→定位玩家→UI 展开→Input Map 驱动→退出恢复。
+
+**需求文档**：`.claude/test-specs/d-3e-bonfire-interaction.req.md`（draft，待确认）
+
+核心闭环：
+- [ ] D-3e3a：输入锁定 — 交互存档点后禁用玩家移动/旋转/攻击/跳跃/Dash
+- [ ] D-3e3b：玩家定位 — 瞬移到存档点前方固定观赏位置，面向投影仪
+- [ ] D-3e3c：UI 展开 — Canvas 计算定位到摄像机前方，缩放/动画填满 ~85% 屏幕
+- [ ] D-3e3d：Input Map 接管 — 键盘导航菜单项（↑↓选择、Enter 确认、ESC 退出）
+- [ ] D-3e3e：退出恢复 — 收起 UI、恢复全部玩家输入、恢复视角控制
+
+> 依赖：D-3e-2（基础 BonfireForm 代码 ✅）、ICameraSystem、IPlayerSystem、现有输入管道
 
 #### D-3f：IRespawnSystem 死亡复活
 
@@ -291,6 +307,19 @@ CommandDispatcherComponent、DecisionLayer (Player/Enemy)、EventDispatcherCompo
 - [ ] D-3i3：淡出完成后发 UI 事件，RespawnSystem 监听到后执行场景重载
 
 > 依赖：D-3f（PlayerDied 事件）、现有 UI 框架
+
+#### D-3x：MainCamera 标准化管理 ❌
+
+**目标**：统一 MainCamera 生命周期管理，替换场景自带的 Camera，为 WorldSpace UI（PhysicsRaycaster）提供基础设施。
+
+**背景**：目前 CameraSystemDefault.Init() 通过 `Camera.main` 被动捡取场景中的 Camera，各场景各自放置，零散管理。WorldSpace UI（BonfireForm 等）需要主摄像机挂 PhysicsRaycaster。与其每次动态添加，不如在标准化 MainCamera 上预配置。
+
+- [ ] D-3x1：`CameraSystemDefault.Init()` 中实现标准 MainCamera 创建逻辑 — 检测场景中现有 Camera tagged "MainCamera" → 删除 → 用标准 prefab/配置实例化（含 PhysicsRaycaster）
+- [ ] D-3x2：标准 MainCamera 配置 — FOV=60、PhysicsRaycaster、AudioListener、剔除遮罩等
+- [ ] D-3x3：`UnInit()` 清理 — 场景切换时不残留
+- [ ] D-3x4：现有场景兼容性验证 — 确保移除场景自带 MainCamera 后渲染/UI 正常
+
+> 依赖：ICameraSystem ✅ | 被依赖：D-3e-2（WorldSpace UI 交互）
 
 ### D-4：第一章关卡搭建 ❌
 

@@ -111,6 +111,38 @@ namespace GenBall.BattleSystem.Bullets.Tests
             try { SystemRepository.Instance.UnregisterSystem<IBulletSystem>(); } catch { }
             try { SystemRepository.Instance.UnregisterSystem<IConfigProvider>(); } catch { }
             try { SystemRepository.Instance.UnregisterSystem<IEntityUpdateSystem>(); } catch { }
+            Object.DestroyImmediate(_testConfigCollection);
+        }
+
+        [Test]
+        public void RepeatedFire_ReusesVisual_AndUninitClearsActiveShots()
+        {
+            var prefab = new GameObject("VisualReuseTest");
+            try
+            {
+                _testConfigCollection.Configs[0].VisualPrefab = prefab;
+                var system = (BulletSystem)_bulletSystem;
+                var updates = (EntityUpdateSystem)SystemRepository.Instance.GetSystem<IEntityUpdateSystem>();
+                var shot = new BulletFireParams
+                {
+                    ConfigId = BulletId.RayBullet, LogicOrigin = Vector3.up * 100,
+                    Direction = Vector3.forward, FinalSpeed = 1
+                };
+                system.FireBullet(shot);
+                var first = GameObject.Find("VisualReuseTest(Clone)");
+                Assert.That(first, Is.Not.Null);
+                updates.LogicUpdate(4f);
+                Assert.That(system.ActiveCount, Is.Zero);
+                Assert.IsFalse(first.activeSelf);
+                system.FireBullet(shot);
+                Assert.AreSame(first, GameObject.Find("VisualReuseTest(Clone)"));
+                Assert.AreEqual(1, system.ActiveCount);
+                system.UnInit();
+                Assert.That(system.ActiveCount, Is.Zero);
+                Assert.IsTrue(first == null);
+                Assert.DoesNotThrow(() => updates.LogicUpdate(4f));
+            }
+            finally { Object.DestroyImmediate(prefab); }
         }
 
         // ======== System Lifecycle ========

@@ -31,6 +31,7 @@ Transform:
   m_Children:
   - {fileID: 8085704634683034605}
   - {fileID: 9046197189881224951}
+  - {fileID: 5317025336660463274}
   m_Father: {fileID: 6397807375582742575}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2082797244248843619
@@ -42,8 +43,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5317025336660463274}
-  - component: {fileID: 6127616704050522962}
-  - component: {fileID: 4869093501763337016}
   - component: {fileID: 2198504076302461878}
   m_Layer: 8
   m_Name: Sphere
@@ -65,7 +64,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4827334522595408518}
+  m_Father: {fileID: 4874415160036948026}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &6127616704050522962
 MeshFilter:
@@ -73,7 +72,7 @@ MeshFilter:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2082797244248843619}
+  m_GameObject: {fileID: 5483964004250460062}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!23 &4869093501763337016
 MeshRenderer:
@@ -81,8 +80,8 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2082797244248843619}
-  m_Enabled: 0
+  m_GameObject: {fileID: 5483964004250460062}
+  m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -95,7 +94,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 10303, guid: 0000000000000000f000000000000000, type: 0}
+  - {fileID: 2100000, guid: d8d38d5186a94e5c9889e68a53de296f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -241,6 +240,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   config: {fileID: 11400000, guid: d403b73260a027347a584d538b170922, type: 2}
   aiConfig: {fileID: 11400000, guid: c072372691b5ff041a605d227e5c91f5, type: 2}
+  visualRoot: {fileID: 4827334522595408518}
 --- !u!114 &2550936320681295891
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -265,6 +265,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4827334522595408518}
+  - component: {fileID: 6127616704050522962}
+  - component: {fileID: 4869093501763337016}
   m_Layer: 8
   m_Name: Model
   m_TagString: Untagged
@@ -286,7 +288,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4493568926250428089}
-  - {fileID: 5317025336660463274}
   m_Father: {fileID: 6397807375582742575}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &192105696867753468
@@ -407,6 +408,10 @@ PrefabInstance:
       propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: a8a4096dcfb517d488fac9efc0fff88c, type: 2}
+    - target: {fileID: 919132149155446097, guid: 8e4071b23224ba1498086ca70439ec24, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 8e4071b23224ba1498086ca70439ec24, type: 3}
       propertyPath: m_Name
       value: DefaultOrbis

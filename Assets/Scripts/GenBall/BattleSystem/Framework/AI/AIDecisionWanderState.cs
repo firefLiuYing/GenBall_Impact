@@ -6,16 +6,14 @@ namespace GenBall.BattleSystem.Framework.AI
 {
     public class AIDecisionWanderState : EnemyDecisionStateBase
     {
-        private Vector3 _wanderDirection;
-        private float _directionTimer;
-        private float _directionChangeInterval = 3f;
+        private Vector3 _destination;
+        private float _remaining;
+        protected virtual bool CanPatrol => Agent.PatrolRadius > 0f;
 
         protected internal override void OnEnter(Fsm<EnemyDecisionLayer> fsm)
         {
             base.OnEnter(fsm);
-            if (StateConfig.duration > 0)
-                _directionChangeInterval = StateConfig.duration;
-            PickRandomDirection();
+            _remaining = 0f;
         }
 
         protected internal override void OnFixedUpdate(Fsm<EnemyDecisionLayer> fsm, float fixedDeltaTime)
@@ -26,21 +24,33 @@ namespace GenBall.BattleSystem.Framework.AI
                 return;
             }
 
-            _directionTimer += fixedDeltaTime;
-            if (_directionTimer >= _directionChangeInterval)
+            if (!CanPatrol)
             {
-                PickRandomDirection();
+                IssueCommand(new MoveCommand(Vector3.zero));
+                return;
             }
 
-            IssueCommand(new MoveCommand(_wanderDirection * StateConfig.moveSpeed));
-            IssueCommand(new FaceDirectionCommand(_wanderDirection));
-        }
+            _remaining -= fixedDeltaTime;
+            if (_remaining <= 0f)
+            {
+                // The home point never follows the enemy, even after a long chase.
+                Vector2 offset = Random.insideUnitCircle * Agent.PatrolRadius;
+                _destination = Agent.PatrolOrigin + new Vector3(offset.x, 0f, offset.y);
+                _remaining = StateConfig.duration > 0 ? StateConfig.duration : 3f;
+            }
 
-        private void PickRandomDirection()
-        {
-            var angle = Random.Range(0f, 360f);
-            _wanderDirection = new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad));
-            _directionTimer = 0f;
+            Vector3 delta = _destination - Agent.Position;
+            delta.y = 0f;
+            // Jump movement normalizes its input. A zero command stops an airborne
+            // Orbis over its destination instead of repeatedly jumping past it.
+            if (delta.sqrMagnitude <= 0.04f)
+            {
+                IssueCommand(new MoveCommand(Vector3.zero));
+                return;
+            }
+            var direction = delta.normalized;
+            IssueCommand(new MoveCommand(direction * StateConfig.moveSpeed));
+            IssueCommand(new FaceDirectionCommand(direction));
         }
     }
 }

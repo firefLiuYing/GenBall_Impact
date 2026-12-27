@@ -12,4 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d47578c22400e44c9bc806721064ac5, type: 3}
   m_Name: EvolutionConfig
   m_EditorClassIdentifier: 
-  loadOfLevel: 070000000f0000001900000028000000
+  stageConfigs:
+  - weaponId: 0
+    displayName: 矿工手枪
+    maxLoad: 7
+    needKillPoints: 0
+  - weaponId: 1
+    displayName: 连射步枪
+    maxLoad: 15
+    needKillPoints: 30
+  - weaponId: 2
+    displayName: 脉冲机炮
+    maxLoad: 25
+    needKillPoints: 80

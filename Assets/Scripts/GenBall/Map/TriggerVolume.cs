@@ -14,7 +14,6 @@ namespace GenBall.Map
     /// can be used by doors, buttons, pressure plates, and other mechanisms.
     /// </summary>
     [PlaceableCategory("SceneTrigger", "触发区域", 20)]
-    [PlaceablePrefab("Assets/AssetBundles/Common/TriggerObject/Trigger.prefab")]
     public class TriggerVolume : MonoBehaviour, IScenePlaceable
     {
         [SerializeField]
@@ -46,6 +45,8 @@ namespace GenBall.Map
 
         [SerializeField, HideInInspector]
         private int id = -1;
+
+        private void Reset() => targetLayers = LayerMask.GetMask("Player");
 
         // ── Public accessors ──
 
@@ -94,21 +95,21 @@ namespace GenBall.Map
             var serializedEvents = new List<SerializedTriggerEvent>();
             foreach (var entry in onEnter.Entries)
             {
-                // Resolve spawnPoint into SpawnEnemyParams before serialization
-                if (spawnPoint != null
-                    && entry.parameters != null
-                    && entry.parameters is SpawnEnemyParams sep)
-                {
-                    sep.spawnPosition = spawnPoint.position;
-                    sep.spawnRotation = spawnPoint.rotation;
-                }
-
                 var paramTypeName = entry.parameters != null
                     ? entry.parameters.GetType().AssemblyQualifiedName
                     : null;
                 var serializedParams = entry.parameters != null
                     ? JsonUtility.ToJson(entry.parameters)
                     : null;
+
+                // The designer's manual coordinates must survive removing the override later.
+                if (spawnPoint && entry.parameters is SpawnEnemyParams)
+                {
+                    var copy = JsonUtility.FromJson<SpawnEnemyParams>(serializedParams);
+                    copy.spawnPosition = spawnPoint.position;
+                    copy.spawnRotation = spawnPoint.rotation;
+                    serializedParams = JsonUtility.ToJson(copy);
+                }
 
                 serializedEvents.Add(new SerializedTriggerEvent
                 {
@@ -136,16 +137,30 @@ namespace GenBall.Map
 
         public string Validate()
         {
-            var entries = onEnter.Entries;
-            if (entries.Count == 0)
-                return "At least one event must be configured.";
+            if (!(radius > 0f) || float.IsInfinity(radius))
+                return "请将触发半径设为大于 0 的有限数值。";
+            if (targetLayers.value == 0)
+                return "没有任何层可以触发。请在目标层中勾选玩家等对象所在的层。";
+            if (triggerBehavior == TriggerBehavior.Limited && maxFireCount < 1)
+                return "限次模式至少需要 1 次触发机会。";
+            if (triggerBehavior != TriggerBehavior.Once && (!(cooldownSeconds >= 0f) || float.IsInfinity(cooldownSeconds)))
+                return "冷却时间需为非负数，填 0 可取消冷却。";
+            var entries = onEnter?.Entries;
+            if (entries == null || entries.Count == 0)
+                return "请添加至少一个进入事件，例如 6001 刷怪。";
             for (var i = 0; i < entries.Count; i++)
             {
-                if (entries[i].eventId == 0)
-                    return $"Event [{i}] must have a valid Event ID (non-zero).";
+                var entry = entries[i];
+                if (entry == null || entry.eventId == 0)
+                    return $"第 {i + 1} 条事件尚未选择。请选择事件或删除空行。";
+                if (System.Enum.IsDefined(typeof(GlobalEventId), entry.eventId)) continue;
+                if (entry.eventId != SceneEventOrchestrator.SpawnEnemyId)
+                    return $"第 {i + 1} 条事件 [{entry.eventId}] 没有场景处理器。请改用 6001 刷怪或删除此行。";
+                if (entry.parameters is not SpawnEnemyParams spawn)
+                    return $"第 {i + 1} 条刷怪事件缺少正确参数。请重新选择 6001 刷怪。";
+                var error = spawn.Validate();
+                if (!string.IsNullOrEmpty(error)) return $"第 {i + 1} 条刷怪事件：{error}";
             }
-            if (radius <= 0f)
-                return "Radius must be > 0.";
             return null;
         }
     }

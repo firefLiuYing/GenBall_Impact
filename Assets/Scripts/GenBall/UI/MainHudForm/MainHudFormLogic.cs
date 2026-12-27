@@ -1,5 +1,7 @@
 ﻿using GenBall.BattleSystem.Weapons.Components.Ammo;
 using GenBall.Event;
+using GenBall.BattleSystem.Weapons.Accessory;
+using Yueyn.Main;
 using Yueyn.Event;
 using Yueyn.UI;
 
@@ -29,16 +31,24 @@ namespace GenBall.UI
         {
             base.OnFormBound(form);
 
+            CEventRouter.Instance.Subscribe<string, bool>((int)GlobalEventId.TrialStatusChanged, OnTrialStatusChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.HealthChanged, OnHealthChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.ArmorChanged, OnArmorChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.MaxHealthChanged, OnMaxHealthChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.KillPointsChanged, OnKillPointsChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.LevelChanged, OnWeaponLevelChanged);
             CEventRouter.Instance.Subscribe<AmmoDisplayInfo>((int)GlobalEventId.MagazineInfoChange, OnMagazineInfoChanged);
+            var evolution = SystemRepository.Instance.GetSystem<IEvolutionSystem>();
+            if (evolution != null)
+            {
+                _viewData.KillPoints = evolution.KillPoints;
+                OnWeaponLevelChanged(evolution.CurrentEvolutionLevel);
+            }
         }
 
         protected override void OnFormUnbound(UIFormScript form)
         {
+            CEventRouter.Instance.Unsubscribe<string, bool>((int)GlobalEventId.TrialStatusChanged, OnTrialStatusChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.HealthChanged, OnHealthChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.ArmorChanged, OnArmorChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.MaxHealthChanged, OnMaxHealthChanged);
@@ -52,6 +62,7 @@ namespace GenBall.UI
 
         protected override void OnFormDestroying()
         {
+            CEventRouter.Instance.Unsubscribe<string, bool>((int)GlobalEventId.TrialStatusChanged, OnTrialStatusChanged);
             // 兜底取消订阅
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.HealthChanged, OnHealthChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.ArmorChanged, OnArmorChanged);
@@ -66,6 +77,8 @@ namespace GenBall.UI
         {
             return BusinessLogicManager.Instance.CreateLogic<MainHudFormLogic>();
         }
+
+        private void OnTrialStatusChanged(string message, bool result) => View?.ShowTrialStatus(message, result);
 
         private void OnHealthChanged(int health)
         {
@@ -93,13 +106,18 @@ namespace GenBall.UI
 
         private void OnWeaponLevelChanged(int level)
         {
+            var evolution = SystemRepository.Instance.GetSystem<IEvolutionSystem>();
             _viewData.WeaponLevel = level;
+            _viewData.WeaponName = evolution?.CurrentStage?.displayName ?? "手枪";
+            _viewData.NextWeaponName = evolution?.NextStage?.displayName;
+            _viewData.NextThreshold = evolution?.NextStage?.needKillPoints ?? 0;
             RefreshDisplay();
         }
 
         private void OnMagazineInfoChanged(AmmoDisplayInfo info)
         {
             _viewData.AmmoCount = info.CurrentValue;
+            _viewData.Reloading = info.Type == AmmoDisplayType.Charge;
             _viewData.AmmoCapacity = info.MaxValue;
             RefreshDisplay();
         }

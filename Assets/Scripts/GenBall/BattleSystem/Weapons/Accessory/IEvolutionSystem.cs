@@ -7,7 +7,10 @@ namespace GenBall.BattleSystem.Weapons.Accessory
         int MaxEvolutionLevel { get; }
         int CurrentEvolutionLevel { get; set; }
         int KillPoints { get; }
+        void ResetProgress();
         bool CanEvolve { get; }
+        EvolutionStageConfig CurrentStage { get; }
+        EvolutionStageConfig NextStage { get; }
         EquipInfo GetEquipInfo(int level);
 
         /// <summary>Add kill points (called when an enemy is killed). Fires update events.</summary>

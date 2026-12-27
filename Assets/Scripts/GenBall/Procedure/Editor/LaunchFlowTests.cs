@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using GenBall.GM;
+using GenBall.BattleSystem.Weapons.Accessory;
 using GenBall.Framework.Config;
 using GenBall.Map;
 using GenBall.Procedure;
@@ -28,6 +29,7 @@ namespace GenBall.Procedure.Tests
         private class FakeConfigProvider : IConfigProvider
         {
             public bool DevMode;
+            public SceneConfigCollection Scenes;
             public string StartSceneName = "TestScene";
             public RunningMode RunningMode = RunningMode.SaveData | RunningMode.LoadData;
 
@@ -35,6 +37,7 @@ namespace GenBall.Procedure.Tests
             public void UnInit() { }
             public T GetConfig<T>() where T : class
             {
+                if (typeof(T) == typeof(SceneConfigCollection)) return Scenes as T;
                 if (typeof(T) == typeof(AppSettingsConfig))
                 {
                     var config = ScriptableObject.CreateInstance<AppSettingsConfig>();
@@ -45,6 +48,21 @@ namespace GenBall.Procedure.Tests
                 }
                 return null;
             }
+        }
+
+        private sealed class TestEvolution : IEvolutionSystem
+        {
+            public int MaxEvolutionLevel => 3;
+            public int CurrentEvolutionLevel { get; set; } = 3;
+            public int KillPoints => 0;
+            public bool CanEvolve => false;
+            public EvolutionStageConfig CurrentStage => null;
+            public EvolutionStageConfig NextStage => null;
+            public EquipInfo GetEquipInfo(int level) => null;
+            public void Init() { }
+            public void UnInit() { }
+            public void ResetProgress() => CurrentEvolutionLevel = 1;
+            public void AddKillPoints(int points) { }
         }
 
         private class FakeSaveService : ISaveService
@@ -127,6 +145,42 @@ namespace GenBall.Procedure.Tests
         // =====================================================================
         // ISceneLoadSystem tests
         // =====================================================================
+
+        [Test]
+        public void NewGame_UsesBakedStartPoint_AndClearsPreviousRun()
+        {
+            var scenes = ScriptableObject.CreateInstance<SceneConfigCollection>();
+            try
+            {
+                scenes.scenes.Add(new SceneConfigEntry { sceneName = "TestScene", defaultSavePointId = 7,
+                    savePoints = { new SavePointData { id = 7 } } });
+                var repo = SystemRepository.Instance;
+                var evolution = new TestEvolution();
+                repo.RegisterSystem<IEvolutionSystem>(evolution);
+                repo.RegisterSystem<IConfigProvider>(new FakeConfigProvider { Scenes = scenes });
+                repo.RegisterSystem<ISaveService>(new FakeSaveService());
+                var game = new GameManager();
+                repo.RegisterSystem<IGameManagerSystem>(game);
+                var map = new MapSaveDataProvider();
+                var player = new GenBall.Player.PlayerSaveDataProvider();
+                game.RegisterSaveDataProvider(map);
+                game.RegisterSaveDataProvider(player);
+                map.RuntimeData.unlockedScenes.Add(new SceneSaveData { sceneName = "Old" });
+                var system = new GameStartSystemDefault();
+                system.Init();
+                var start = system.PrepareStartAsync(new GameStartRequest { Type = GameStartType.NewGame })
+                    .GetAwaiter().GetResult();
+                Assert.AreEqual(7, start.TargetSavePointIndex);
+                Assert.AreEqual(1, evolution.CurrentEvolutionLevel);
+                Assert.AreEqual(7, player.RuntimeData.lastSavePointIndex);
+                Assert.That(map.RuntimeData.unlockedScenes, Is.Empty);
+            }
+            finally
+            {
+                SafeUnregister<IEvolutionSystem>();
+                Object.DestroyImmediate(scenes);
+            }
+        }
 
         [Test]
         public void SceneLoadSystem_Init_UnInit_NoError()

@@ -255,58 +255,68 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
 
         // ── File injection ──
 
-        /// <summary>
-        /// Inject binding code between markers in an existing file, or create the file from template.
-        /// </summary>
+        private static (int start, int end) Markers(string path, string content)
+        {
+            var start = content.IndexOf(START_MARKER, StringComparison.Ordinal);
+            var end = content.IndexOf(END_MARKER, StringComparison.Ordinal);
+            if (start < 0 || end <= start || start != content.LastIndexOf(START_MARKER, StringComparison.Ordinal)
+                || end != content.LastIndexOf(END_MARKER, StringComparison.Ordinal))
+                throw new InvalidDataException($"{path} 需要按顺序保留一对生成标记。请先恢复以下两行，再生成。\n{START_MARKER}\n{END_MARKER}");
+            return (start, end);
+        }
+
+        internal static string Preview(string output, string name, string ns,
+            List<UiPrefabScanner.BindingInfo> bindings, bool view, bool logic)
+        {
+            static bool Identifier(string value) => !string.IsNullOrEmpty(value)
+                && (char.IsLetter(value[0]) || value[0] == '_') && value.All(c => char.IsLetterOrDigit(c) || c == '_');
+            if (!view && !logic) throw new ArgumentException("请至少选择一个生成目标。");
+            if (!Identifier(name) || string.IsNullOrWhiteSpace(ns) || !ns.Split('.').All(Identifier))
+                throw new ArgumentException("请检查界面名和命名空间。每段以字母或下划线开头，只能包含字母、数字和下划线。");
+            var root = Path.GetFullPath(Application.dataPath);
+            var dir = Path.GetFullPath(output);
+            if (!dir.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(dir, root, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("输出目录必须位于本项目的 Assets 内。");
+            if (view)
+            {
+                var used = new HashSet<string>();
+                foreach (var b in bindings.Where(b => b.included))
+                {
+                    if (!Identifier(b.propertyName) || !used.Add(b.propertyName))
+                        throw new ArgumentException($"绑定名「{b.propertyName}」重复或不合法，请重命名 {b.childPath} 后重新扫描。");
+                }
+            }
+            var lines = new List<string>();
+            void Inspect(string file, bool template = false)
+            {
+                var path = Path.Combine(output, file);
+                if (!File.Exists(path)) lines.Add("新建    " + file);
+                else if (template) lines.Add("保留    " + file);
+                else
+                {
+                    Markers(path, File.ReadAllText(path));
+                    lines.Add("仅更新标记内代码    " + file);
+                }
+            }
+            if (view) { Inspect(GetViewFileName(name)); Inspect(GetViewDataFileName(name), true); }
+            if (logic) Inspect(GetLogicFileName(name));
+            return output + "\n\n" + string.Join("\n", lines);
+        }
+
         public static void InjectOrCreateFile(
             string filePath,
             string bindingCode,
             Action<string> createTemplate)
         {
-            if (File.Exists(filePath))
-            {
-                var content = File.ReadAllText(filePath, Encoding.UTF8);
-                var startIdx = content.IndexOf(START_MARKER, StringComparison.Ordinal);
-                var endIdx = content.IndexOf(END_MARKER, StringComparison.Ordinal);
-
-                if (startIdx >= 0 && endIdx > startIdx)
-                {
-                    // Replace content between markers
-                    var before = content.Substring(0, startIdx + START_MARKER.Length);
-                    var after = content.Substring(endIdx);
-
-                    // Ensure proper indentation: binding code lines already have 8-space indent
-                    var newContent = before + Environment.NewLine + bindingCode + Environment.NewLine + "        " + after;
-                    File.WriteAllText(filePath, newContent, Encoding.UTF8);
-                    Debug.Log($"[UiCodeGenerator] Injected bindings into: {filePath}");
-                }
-                else
-                {
-                    Debug.LogError($"[UiCodeGenerator] Markers not found in '{filePath}'. "
-                        + $"File must contain '{START_MARKER}' and '{END_MARKER}' on separate lines.");
-                }
-            }
-            else
-            {
-                // Create template first, then inject
-                createTemplate(filePath);
-                AssetDatabase.Refresh();
-                // Re-read and inject
-                if (File.Exists(filePath))
-                {
-                    var content = File.ReadAllText(filePath, Encoding.UTF8);
-                    var startIdx = content.IndexOf(START_MARKER, StringComparison.Ordinal);
-                    var endIdx = content.IndexOf(END_MARKER, StringComparison.Ordinal);
-
-                    if (startIdx >= 0 && endIdx > startIdx)
-                    {
-                        var before = content.Substring(0, startIdx + START_MARKER.Length);
-                        var after = content.Substring(endIdx);
-                        var newContent = before + Environment.NewLine + bindingCode + Environment.NewLine + "        " + after;
-                        File.WriteAllText(filePath, newContent, Encoding.UTF8);
-                    }
-                }
-            }
+            if (!File.Exists(filePath)) createTemplate(filePath);
+            var content = File.ReadAllText(filePath, Encoding.UTF8);
+            var (start, end) = Markers(filePath, content);
+            var newline = content.Contains("\r\n") ? "\r\n" : "\n";
+            var code = bindingCode.Replace("\r\n", "\n").TrimEnd().Replace("\n", newline);
+            var updated = content.Substring(0, start + START_MARKER.Length) + newline
+                          + code + newline + "        " + content.Substring(end);
+            if (updated != content) File.WriteAllText(filePath, updated, Encoding.UTF8);
         }
 
         // ── File name helpers ──
@@ -328,6 +338,8 @@ namespace GenBall.Utils.CodeGenerator.UI.Editor
             UiViewBinding.ViewType viewType = UiViewBinding.ViewType.Form,
             bool force = false)
         {
+            Preview(outputDir, formName, namespaceName, scanResult.bindings, true,
+                viewType != UiViewBinding.ViewType.Part || !string.IsNullOrEmpty(logicBaseClass));
             if (!Directory.Exists(outputDir))
                 Directory.CreateDirectory(outputDir);
 
