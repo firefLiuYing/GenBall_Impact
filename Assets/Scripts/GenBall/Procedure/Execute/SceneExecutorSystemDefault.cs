@@ -49,8 +49,19 @@ namespace GenBall.Procedure.Execute
                 return;
             }
 
-            // TODO: 敌人出生列表应从 SceneInitContext 获取，待场景配置系统设计
-            LoadEnemyUnit();
+            bool relay = SceneManager.GetActiveScene().name == RelayRange.SceneName;
+            RelayRange range = null;
+            string layoutError = null;
+            if (relay)
+            {
+                range = Object.FindAnyObjectByType<RelayRange>();
+                layoutError = range ? range.Configure(context.Checkpoint.Route) : "场地配置缺失";
+                if (layoutError == null && !context.Checkpoint.AtStation)
+                    context.SpawnPosition += range.EntranceOffset;
+                context.Checkpoint.Restore(SystemRepository.Instance.GetSystem<BattleSystem.Weapons.Accessory.IEvolutionSystem>());
+            }
+            else
+                LoadEnemyUnit();
 
             // Notify UI to open HUD before spawning entities, so HUD subscribes
             // to stat change events before initial values are fired.
@@ -66,21 +77,15 @@ namespace GenBall.Procedure.Execute
                 _playerSystem.CreatePlayer();
             }
 
-            // ================================================================
-            // [TEMPORARY] Test spawn a Blue Orbis for B-2 validation.
-            // Remove this block after runtime verification is complete.
-            // ================================================================
-            // SpawnTestEnemy();
-
-            // Spawn runtime triggers from editor-placed EventTrigger data before cleanup.
-            SpawnTriggers();
-
-            // Register orchestrator: listens for placed events fired by triggers and
-            // dispatches to the appropriate behavior systems.
-            RegisterOrchestrator();
-
-            // Spawn bonfires from editor-placed SavePointConfig before cleanup.
-            SpawnBonfires();
+            _playerSystem.Player.AddComponent<GenBall.UI.FieldMenu>();
+            if (relay)
+                _playerSystem.Player.AddComponent<RelayRun>().Initialize(range, context.Checkpoint, layoutError);
+            else
+            {
+                SpawnTriggers();
+                RegisterOrchestrator();
+                SpawnBonfires();
+            }
 
             // Hide editor placeholders for dynamically spawned objects (enemies, triggers, save points).
             // These objects were placed in the editor for configuration and visual reference;

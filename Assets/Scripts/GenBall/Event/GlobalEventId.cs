@@ -25,6 +25,7 @@ namespace GenBall.Event
         KillPointsChanged = 1003,
         DataPointsChanged = 1004,
         PositionChanged = 1005,
+        MaxArmorChanged = 1006,
 
         /// <summary>玩家在存档点休息后触发（D-3e）。订阅方：战斗状态重置（D-3g）</summary>
         PlayerRested = 1060,
@@ -66,6 +67,7 @@ namespace GenBall.Event
         // === Enemy (4000-4999) ===
         EnemyDeath = 4000,
         EnemySpawned = 4001,
+        EnemyHit = 4002,
 
         // === System (5000-5999) ===
         Pause = 5000,

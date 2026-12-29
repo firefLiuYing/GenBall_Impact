@@ -25,6 +25,7 @@ namespace GenBall.BattleSystem.Executors
         public event Action<float> OnScroll;
         public event Action<ButtonState> OnAbilitySecondary;
         public event Action<ButtonState> OnAbilityWheel;
+        public event Action<AbilityWeapon.AbilityWeaponId> OnAbilitySelect;
 
         public Vector3 MoveDirection => _inputHandler.MoveDirection;
         public Vector2 ViewDelta => _inputHandler.ViewDelta;
@@ -43,6 +44,7 @@ namespace GenBall.BattleSystem.Executors
             _inputHandler.OnScrollChange += delta => OnScroll?.Invoke(delta);
             _inputHandler.OnAbilitySecondary += state => OnAbilitySecondary?.Invoke(state);
             _inputHandler.OnAbilityWheel += state => OnAbilityWheel?.Invoke(state);
+            _inputHandler.OnAbilitySelect += id => OnAbilitySelect?.Invoke(id);
         }
     }
 }

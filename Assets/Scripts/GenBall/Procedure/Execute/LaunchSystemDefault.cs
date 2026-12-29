@@ -50,7 +50,25 @@ namespace GenBall.Procedure.Execute
 
         public void UnInit()
         {
+            CEventRouter.Instance.Unsubscribe((int)GlobalEventId.LoadingComplete, OnTitleLoaded);
             _fsm?.Shutdown();
+        }
+
+        public void ReturnToTitle()
+        {
+            var load = SystemRepository.Instance.GetSystem<ISceneLoadSystem>();
+            if (load.IsLoading || PendingGameStartContext == null) return;
+            PendingGameStartContext = null;
+            CEventRouter.Instance.Subscribe((int)GlobalEventId.LoadingComplete, OnTitleLoaded);
+            load.LoadScene("Launcher");
+        }
+
+        private void OnTitleLoaded()
+        {
+            CEventRouter.Instance.Unsubscribe((int)GlobalEventId.LoadingComplete, OnTitleLoaded);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            _fsm.ChangeState<StartFormState>();
         }
 
         public void FrameUpdate(float deltaTime)
@@ -90,6 +108,7 @@ namespace GenBall.Procedure.Execute
                 return;
             }
 
+            if (SystemRepository.Instance.GetSystem<ISceneLoadSystem>().IsLoading) return;
             PendingGameStartContext = context;
             _fsm.ChangeState<LoadSceneState>();
         }

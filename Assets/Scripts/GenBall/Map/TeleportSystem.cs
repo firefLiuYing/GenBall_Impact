@@ -1,3 +1,5 @@
+using GenBall.BattleSystem.Mover;
+using GenBall.Player;
 using GenBall.Event;
 using GenBall.Procedure.Execute;
 using UnityEngine;
@@ -55,9 +57,22 @@ namespace GenBall.Map
             var currentSceneName = SceneManager.GetActiveScene().name;
             if (request.SceneName == currentSceneName)
             {
-                // Same scene: skip loading, go directly to initialization
-                Debug.Log($"[TeleportSystem] Same-scene teleport to {request.SceneName}, savePoint={request.SavePointIndex}");
-                ExecuteInit();
+                // Preserve the current player, encounter, HUD, inventory and subscriptions.
+                try
+                {
+                    var player = SystemRepository.Instance.GetSystem<IPlayerSystem>()?.Player;
+                    if (!player || !player.TryGetComponent<RigidbodyMover>(out var mover)) return false;
+                    var position = savePointModel.spawnPosition;
+                    if (request.SavePointIndex == RelayRange.Entrance && player.TryGetComponent<RelayRun>(out var run))
+                        position = run.EntrancePosition;
+                    mover.Teleport(position, savePointModel.spawnRotation);
+                    return true;
+                }
+                finally
+                {
+                    IsTeleporting = false;
+                    _cachedSavePoint = null;
+                }
             }
             else
             {

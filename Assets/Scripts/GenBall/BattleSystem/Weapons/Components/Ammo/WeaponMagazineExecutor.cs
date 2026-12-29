@@ -51,6 +51,14 @@ namespace GenBall.BattleSystem.Weapons.Components.Ammo
             CEventRouter.Instance.FireNow((int)GlobalEventId.MagazineInfoChange, GetDisplayInfo());
         }
 
+        public void Refill()
+        {
+            _isReloading = false;
+            _reloadTimer = 0f;
+            Stats?.SetBase(StatAmmo, Capacity);
+            CEventRouter.Instance.FireNow((int)GlobalEventId.MagazineInfoChange, GetDisplayInfo());
+        }
+
         // ======== IEntityLogicUpdate ========
 
         public void LogicUpdate(float deltaTime)

@@ -1,3 +1,5 @@
+using GenBall.CombatState;
+using GenBall.UI;
 using System.Collections.Generic;
 using GenBall.BattleSystem.Framework;
 using GenBall.BattleSystem.Weapons.Accessory;
@@ -23,13 +25,16 @@ namespace GenBall.Map
         private int _wave;
         private bool _finished;
         private bool _restarting;
+        private FieldMenu _menu;
+        public bool WaveActive => _targets.Count > 0;
 
         private void Start()
         {
             var entity = GetComponent<BattleEntity>();
+            _menu = GetComponent<FieldMenu>();
             _health = entity.Get<DamageReceiverComponent>();
             _input = entity.Get<PlayerDecisionLayer>();
-            Show("火力试炼    [Enter] 开始第一波");
+            Show("火力试炼    [Enter] 开始第一波    [Esc] 暂停");
         }
 
         private void OnDestroy() => Show(string.Empty);
@@ -39,7 +44,7 @@ namespace GenBall.Map
 
         private void Update()
         {
-            if (_restarting) return;
+            if (_restarting || _menu.ConsumedInput) return;
             var keyboard = Keyboard.current;
             bool enter = keyboard != null &&
                          (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame);
@@ -48,16 +53,13 @@ namespace GenBall.Map
                 Finish($"试炼失败    完成 {_wave - (_targets.Count > 0 ? 1 : 0)} / {WaveSizes.Length} 波");
                 return;
             }
-            if (_finished)
-            {
-                if (enter) Restart();
-                return;
-            }
+            if (_finished) return;
 
             if (_targets.Count > 0)
             {
                 // A target that has fallen off the range cannot be reached again.
                 if (_targets.RemoveAll(target => !target || target.transform.position.y < -16f) == 0) return;
+                if (_targets.Count == 0) SystemRepository.Instance.GetSystem<ICombatStateSystem>().SetEncounter(false);
                 if (_targets.Count > 0)
                     ShowRemaining();
                 else if (_wave == WaveSizes.Length)
@@ -122,6 +124,7 @@ namespace GenBall.Map
                 }
                 _targets.Add(enemy);
             }
+            SystemRepository.Instance.GetSystem<ICombatStateSystem>().SetEncounter(true);
             _wave++;
             ShowRemaining();
         }
@@ -130,7 +133,7 @@ namespace GenBall.Map
         {
             _finished = true;
             _health.IsInvincible = true;
-            CEventRouter.Instance.FireNow((int)GlobalEventId.InputLocked);
+            _menu.Result(result, "再来一局", Restart);
             Show(result + "    [Enter] 再来一局", true);
         }
 

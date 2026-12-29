@@ -2,6 +2,7 @@ using GenBall.Player;
 using GenBall.BattleSystem.Command;
 using GenBall.BattleSystem.Framework;
 using GenBall.BattleSystem.Weapons.Components.Ammo;
+using GenBall.BattleSystem.Weapons.Components;
 using GenBall.BattleSystem.Weapons.Components.Trigger;
 using GenBall.BattleSystem.Weapons.Factory;
 using GenBall.BattleSystem.Weapons;
@@ -34,12 +35,16 @@ namespace GenBall.BattleSystem.Executors
         public void EquipWeapon(BattleEntity weaponEntity)
         {
             _weaponEntity = weaponEntity;
+            var fire = weaponEntity?.Get<WeaponFireExecutor>();
+            if (fire != null) fire.Owner = _playerEntity;
+            _playerEntity?.Get<WeaponLoadout>()?.Bind(weaponEntity?.Get<StatComponent>());
             _trigger = weaponEntity?.Get<IWeaponTrigger>();
             _playerEntity?.Get<WeaponVisibilityExecutor>()?.SetWeapon(weaponEntity?.gameObject);
         }
 
         public void UnequipWeapon()
         {
+            _playerEntity?.Get<WeaponLoadout>()?.Bind(null);
             _trigger = null;
             _weaponEntity = null;
         }
@@ -95,8 +100,17 @@ namespace GenBall.BattleSystem.Executors
         {
             if (!CanSwitch) return;
             var evolution = SystemRepository.Instance.GetSystem<IEvolutionSystem>();
-            var next = WeaponEntityFactory.Create(evolution.NextStage.weaponId, _weaponSpawnPoint);
-            if (next == null) return;
+            if (TryReplace(evolution.NextStage.weaponId)) evolution.CurrentEvolutionLevel++;
+        }
+
+        // Station refits and Q share the same handoff. Build first, so a missing gun
+        // cannot tear down the old trigger, ammo, visibility or stat bindings.
+        public bool TryReplace(WeaponId id)
+        {
+            if (!_weaponEntity || !_weaponEntity.gameObject.activeInHierarchy ||
+                _playerEntity.Get<WeaponVisibilityExecutor>()?.IsTransitioning == true) return false;
+            var next = WeaponEntityFactory.Create(id, _weaponSpawnPoint);
+            if (!next) return false;
 
             var previous = _weaponEntity;
             Cancel();
@@ -105,7 +119,7 @@ namespace GenBall.BattleSystem.Executors
             EquipWeapon(next);
             _switchEndsAt = Time.time + WeaponAssembly.EquipTime;
             next.GetComponent<WeaponAssembly>().PlayEquip();
-            evolution.CurrentEvolutionLevel++;
+            return true;
         }
     }
 }

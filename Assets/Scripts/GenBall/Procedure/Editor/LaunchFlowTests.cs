@@ -52,10 +52,13 @@ namespace GenBall.Procedure.Tests
 
         private sealed class TestEvolution : IEvolutionSystem
         {
+            public EvolutionConfig Config => null;
+            public GenBall.BattleSystem.Weapons.WeaponId SecondWeapon { get; set; }
             public int MaxEvolutionLevel => 3;
             public int CurrentEvolutionLevel { get; set; } = 3;
             public int KillPoints => 0;
             public bool CanEvolve => false;
+            public EvolutionStageConfig Stage(int level) => null;
             public EvolutionStageConfig CurrentStage => null;
             public EvolutionStageConfig NextStage => null;
             public EquipInfo GetEquipInfo(int level) => null;

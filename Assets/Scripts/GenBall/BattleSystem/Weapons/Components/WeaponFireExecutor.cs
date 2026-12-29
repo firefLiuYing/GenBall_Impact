@@ -1,5 +1,6 @@
 using GenBall.BattleSystem.Bullets;
 using GenBall.BattleSystem.Framework;
+using GenBall.BattleSystem.Weapons.Accessory;
 using GenBall.BattleSystem.Weapons.Components.Trigger;
 using UnityEngine;
 using Yueyn.Main;
@@ -14,6 +15,7 @@ namespace GenBall.BattleSystem.Weapons.Components
     public class WeaponFireExecutor
     {
         private readonly BattleEntity _weapon;
+        public BattleEntity Owner { get; set; }
         private readonly Transform _spawnPoint;
         private readonly BulletId _bulletConfigId;
 
@@ -62,9 +64,14 @@ namespace GenBall.BattleSystem.Weapons.Components
 
             Vector3 baseForward = _spawnPoint != null ? _spawnPoint.forward : Vector3.forward;
 
+            var kit = Owner ? Owner.Get<WeaponLoadout>() : null;
+            float spread = request.SpreadAngle;
+            if (kit?.Has(GunModule.Choke) == true && _weapon.GetComponent<WeaponAssembly>().Archetype == WeaponArchetype.Shotgun)
+                spread *= .5f;
+
             for (int i = 0; i < request.BulletCount; i++)
             {
-                Vector3 direction = CalculateDirection(baseForward, request.SpreadAngle, i, request.BulletCount);
+                Vector3 direction = CalculateDirection(baseForward, spread, i, request.BulletCount);
                 float finalDamage = damage * request.DamageMultiplier;
 
                 var fireParams = new BulletFireParams
@@ -73,7 +80,8 @@ namespace GenBall.BattleSystem.Weapons.Components
                     LogicOrigin = logicOrigin,
                     VisualOrigin = visualOrigin,
                     Direction = direction,
-                    Source = _weapon.gameObject,
+                    Source = Owner ? Owner.gameObject : _weapon.gameObject,
+                    Incendiary = kit?.Has(GunModule.Incendiary) == true,
                     FinalDamage = (int)finalDamage,
                     FinalSpeed = bulletSpeed * speedMultiplier,
                     FinalRadius = bulletRadius,
@@ -90,11 +98,10 @@ namespace GenBall.BattleSystem.Weapons.Components
             if (spreadAngle <= 0f || totalCount <= 1)
                 return forward;
 
-            // Uniform cone spread
-            float halfAngle = spreadAngle * 0.5f;
-            float randomYaw = Random.Range(-halfAngle, halfAngle);
-            float randomPitch = Random.Range(-halfAngle, halfAngle);
-            return Quaternion.Euler(randomPitch, randomYaw, 0f) * forward;
+            // Keep one pellet on the reticle. Sample the rest in the muzzle's local plane.
+            if (index == 0) return forward;
+            var offset = Random.insideUnitCircle * Mathf.Tan(spreadAngle * .5f * Mathf.Deg2Rad);
+            return Quaternion.FromToRotation(Vector3.forward, forward) * new Vector3(offset.x, offset.y, 1).normalized;
         }
     }
 }

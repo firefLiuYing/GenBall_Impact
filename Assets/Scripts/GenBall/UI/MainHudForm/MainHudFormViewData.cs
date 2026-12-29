@@ -5,6 +5,7 @@ namespace GenBall.UI
         public int Health;
         public int MaxHealth;
         public int Armor;
+        public int MaxArmor;
         public int KillPoints;
         public int WeaponLevel;
         public string WeaponName;

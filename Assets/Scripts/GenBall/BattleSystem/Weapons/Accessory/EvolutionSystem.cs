@@ -10,6 +10,19 @@ namespace GenBall.BattleSystem.Weapons.Accessory
     {
         private EvolutionConfig _config;
         private int _level;
+        private WeaponId _second = WeaponId.Rifle;
+        public EvolutionConfig Config => _config;
+
+        public WeaponId SecondWeapon
+        {
+            get => _second;
+            set
+            {
+                if (_second == value || _config?.Resolve(2, value)?.weaponId != value) return;
+                _second = value;
+                CEventRouter.Instance.FireNow((int)GlobalEventId.LevelChanged, _level);
+            }
+        }
 
         public int MaxEvolutionLevel => _config?.stageConfigs?.Count ?? 0;
         public int KillPoints { get; private set; }
@@ -30,13 +43,13 @@ namespace GenBall.BattleSystem.Weapons.Accessory
             }
         }
 
-        private EvolutionStageConfig Stage(int level) =>
-            level >= 1 && level <= MaxEvolutionLevel ? _config.stageConfigs[level - 1] : null;
+        public EvolutionStageConfig Stage(int level) =>
+            _config?.Resolve(level, _second);
 
         public EquipInfo GetEquipInfo(int level) =>
             new EquipInfo { WeaponId = Stage(level)?.weaponId ?? WeaponId.Pistol };
 
-        private const string ConfigPath = "Assets/AssetBundles/Config/EvolutionConfig.asset";
+        public const string ConfigPath = "Assets/AssetBundles/Config/EvolutionConfig.asset";
 
         public void Init()
         {
@@ -47,6 +60,7 @@ namespace GenBall.BattleSystem.Weapons.Accessory
         public void ResetProgress()
         {
             KillPoints = 0;
+            _second = WeaponId.Rifle;
             _level = 1;
             CEventRouter.Instance.Fire(GlobalEventIds.Player_KillPoints, 0);
             CEventRouter.Instance.Fire(GlobalEventIds.Weapon_Level, _level);

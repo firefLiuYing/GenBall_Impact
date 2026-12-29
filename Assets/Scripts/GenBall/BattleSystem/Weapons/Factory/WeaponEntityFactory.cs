@@ -5,6 +5,8 @@ using GenBall.BattleSystem.Weapons.Components.Ammo;
 using GenBall.BattleSystem.Weapons.Components.Spread;
 using GenBall.BattleSystem.Weapons.Components.Trigger;
 using GenBall.Event;
+using GenBall.Framework.Config;
+using Yueyn.Main;
 using UnityEngine;
 using Yueyn.Event;
 using Yueyn.Resource;
@@ -13,20 +15,44 @@ namespace GenBall.BattleSystem.Weapons.Factory
 {
     /// <summary>
     /// Assembles a BattleEntity on a weapon GameObject by reading its WeaponAssembly component.
-    /// Does NOT load prefabs — the caller provides the instantiated GameObject.
+    /// Validate scene resources before creating a replacement weapon.
     /// </summary>
     public static class WeaponEntityFactory
     {
-        private const string PrefabPath = "Assets/AssetBundles/Common/Weapon/";
+        public static string PrefabPath(WeaponId weaponId) => $"Assets/AssetBundles/Common/Weapon/{weaponId}.prefab";
+
+        public static bool Usable(WeaponId id, GameObject prefab, BulletConfigCollection bullets)
+        {
+            if (!prefab || !prefab.TryGetComponent<WeaponAssembly>(out var gun) ||
+                !gun.BulletSpawnPoint ||
+                !bullets || bullets.Get(gun.BulletConfigId) == null ||
+                gun.AmmoType != AmmoArchetype.Magazine || gun.MagazineCapacity < 1 ||
+                gun.Damage <= 0 || gun.FireInterval <= 0 || gun.ReloadTime <= 0) return false;
+            var meshes = prefab.GetComponentsInChildren<MeshFilter>(true);
+            if (meshes.Length == 0) return false;
+            foreach (var mesh in meshes)
+                if (!mesh.sharedMesh) return false;
+            if (id != WeaponId.Shotgun) return gun.Archetype != WeaponArchetype.Shotgun;
+            return gun.Archetype == WeaponArchetype.Shotgun && gun.ShotgunPelletCount > 1 &&
+                gun.ShotgunSpreadAngle > 0 && gun.ShotgunSpreadAngle < 180;
+        }
+
+        private static GameObject Load(WeaponId id)
+        {
+            var prefab = CResourceManager.Instance.LoadForScene<GameObject>(PrefabPath(id));
+            var bullets = SystemRepository.Instance.GetSystem<IConfigProvider>()?.GetConfig<BulletConfigCollection>();
+            return Usable(id, prefab, bullets) ? prefab : null;
+        }
+
+        public static bool Available(WeaponId id) => Load(id) != null;
 
         /// <summary>Load weapon prefab by WeaponId, instantiate it, and assemble.</summary>
         public static BattleEntity Create(WeaponId weaponId, Transform parent)
         {
-            var path = $"{PrefabPath}{weaponId}.prefab";
-            var prefab = CResourceManager.Instance.LoadForScene<GameObject>(path);
-            if (prefab == null || !prefab.TryGetComponent<WeaponAssembly>(out _))
+            var prefab = Load(weaponId);
+            if (!prefab)
             {
-                Debug.LogError($"[WeaponEntityFactory] Failed to load prefab: {path}");
+                Debug.LogError($"[WeaponEntityFactory] Failed to load prefab: {PrefabPath(weaponId)}");
                 return null;
             }
 

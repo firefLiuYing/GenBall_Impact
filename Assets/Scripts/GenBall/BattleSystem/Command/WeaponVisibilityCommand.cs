@@ -10,8 +10,8 @@ namespace GenBall.BattleSystem.Command
         public int InterruptPriority => 4;
         public int AntiInterruptPriority => 4;
         public bool Bufferable => false;
-        public bool BlocksMove => true;
-        public bool BlocksRotate => true;
+        public bool BlocksMove => false;
+        public bool BlocksRotate => false;
 
         public WeaponVisibilityCommand(bool visible)
         {

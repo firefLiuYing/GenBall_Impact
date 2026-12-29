@@ -9,12 +9,21 @@ namespace Yueyn.Main
     /// </summary>
     public class FrameworkBase : MonoBehaviour
     {
+        private static FrameworkBase _active;
         protected SystemRepository SystemRep;
 
         protected CEventRouter EventRouter;
         protected UIManager UIManager;
         private void Awake()
         {
+            // Launcher can be revisited while its original framework is still alive.
+            if (_active && _active != this)
+            {
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+                return;
+            }
+            _active = this;
             SystemRep = SystemRepository.Instance;
             DontDestroyOnLoad(this);
             

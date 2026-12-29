@@ -42,7 +42,8 @@ namespace GenBall.Map
 
         private static void HandleSpawnEnemy(SpawnEnemyParams p) => SpawnEnemy(p);
 
-        internal static GameObject SpawnEnemy(SpawnEnemyParams p)
+        internal static GameObject SpawnEnemy(SpawnEnemyParams p, System.Action<GameObject, int> onKill = null,
+            OrbisKind kind = OrbisKind.Blue)
         {
             var error = p == null ? "缺少刷怪参数。" : p.Validate();
             if (error != null)
@@ -66,7 +67,16 @@ namespace GenBall.Map
             var config = configRef?.Config ?? ScriptableObject.CreateInstance<EnemyConfigSo>();
             var aiConfig = configRef?.AiConfig;
 
-            EnemyEntityFactory.AssembleEnemy(go, config, aiConfig, p.detectRadius, p.patrolRadius);
+            try
+            {
+                EnemyEntityFactory.AssembleEnemy(go, config, aiConfig, p.detectRadius, p.patrolRadius, onKill, kind);
+            }
+            catch
+            {
+                go.SetActive(false);
+                Object.Destroy(go);
+                throw;
+            }
 
             Debug.Log($"[Orchestrator] Spawned {p.enemyType} at {p.spawnPosition}");
             return go;

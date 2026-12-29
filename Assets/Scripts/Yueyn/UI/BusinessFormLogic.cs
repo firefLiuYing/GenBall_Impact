@@ -20,6 +20,7 @@ namespace Yueyn.UI
         /// UI 类型（默认为 Popup）
         /// </summary>
         public virtual UIFormType FormType => UIFormType.Popup;
+        protected virtual bool CloseImmediately => false;
 
         /// <summary>
         /// 初始化参数（可选）
@@ -54,7 +55,7 @@ namespace Yueyn.UI
             {
                 var formId = BoundForm.FormId;
                 UnbindForm();
-                UIManager.Instance.CloseForm(formId);
+                UIManager.Instance.CloseForm(formId, CloseImmediately);
             }
             base.OnDestroyInternal();
         }

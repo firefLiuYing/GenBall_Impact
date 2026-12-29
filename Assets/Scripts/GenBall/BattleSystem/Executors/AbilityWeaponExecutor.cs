@@ -9,7 +9,8 @@ namespace GenBall.BattleSystem.Executors
         private IAbilityWeapon _activeWeapon;
 
         public void SetActiveWeapon(IAbilityWeapon weapon) => _activeWeapon = weapon;
-        public bool IsAttacking => _activeWeapon != null && !_activeWeapon.IsExhausted;
+        // The stack gun fires one projection per press, with no held attack.
+        public bool IsAttacking => false;
 
         public void Attack(AttackCommand cmd) => _activeWeapon?.HandlePrimary(cmd.TriggerState);
 

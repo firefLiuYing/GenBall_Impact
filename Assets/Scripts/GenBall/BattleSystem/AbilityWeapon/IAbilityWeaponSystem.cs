@@ -8,6 +8,10 @@ namespace GenBall.BattleSystem.AbilityWeapon
     {
         void BindPlayer(BattleEntity playerEntity, object weaponAttackExecutor, object visibilityExecutor);
 
+        bool IsSwitching { get; }
+        int CapturedCount { get; }
+        int Capacity { get; }
+        string AbilityHint { get; }
         bool IsAnyActive { get; }
         AbilityWeaponId? ActiveWeaponId { get; }
 

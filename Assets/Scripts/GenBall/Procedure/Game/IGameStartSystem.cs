@@ -9,12 +9,14 @@ namespace GenBall.Procedure.Game
         NewGame,
         Continue,
         LoadGame,
+        Relay,
     }
 
     public class GameStartRequest
     {
         public GameStartType Type;
         public int SaveIndex;
+        public Map.RelayCheckpoint Checkpoint;
     }
 
     public class GameStartContext
@@ -23,6 +25,7 @@ namespace GenBall.Procedure.Game
         public int TargetSavePointIndex;
         public GameData GameData;
         public bool IsNewGame;
+        public Map.RelayCheckpoint Checkpoint;
     }
 
     public interface IGameStartSystem : ISystem

@@ -1,129 +1,100 @@
-using GenBall.BattleSystem;
 using GenBall.BattleSystem.Framework;
 using UnityEngine;
-using Yueyn.Base.ReferencePool;
+using Yueyn.Main;
 
 namespace GenBall.BattleSystem.AbilityWeapon.StackGun
 {
-    /// <summary>
-    /// Attached to an Orbis GameObject when fired from the StackGun.
-    /// Overrides AI movement via FixedUpdate velocity, flies in a straight line,
-    /// deals damage + knockback on hit. On lifetime expiry, reverts to normal enemy.
-    /// </summary>
-    [RequireComponent(typeof(Rigidbody))]
-    public class OrbProjectile : MonoBehaviour
+    // The projection moves, while the captured enemy remains inactive at its
+    // last valid position. A miss or wall hit returns it to the encounter.
+    public sealed class OrbProjectile : MonoBehaviour
     {
-        private Vector3 _velocity;
-        private float _armTimeRemaining;
-        private float _lifetimeRemaining;
-        private int _damage;
-        private float _knockbackForce;
-        private GameObject _owner;
-        private Rigidbody _rb;
-        private bool _armed;
+        private OrbCaptureData _orb;
+        private BattleEntity _owner;
+        private Vector3 _direction;
+        private StackGunConfig _config;
+        private float _remaining;
+        private bool _resolved;
 
-        public void Initialize(Vector3 velocity, float armTime, float lifetime,
-            int damage, float knockbackForce, GameObject owner)
+        public static void Launch(OrbCaptureData orb, BattleEntity owner, Vector3 origin, Vector3 direction, StackGunConfig config)
         {
-            _velocity = velocity;
-            _armTimeRemaining = armTime;
-            _lifetimeRemaining = lifetime;
-            _damage = damage;
-            _knockbackForce = knockbackForce;
-            _owner = owner;
-        }
-
-        private void Start()
-        {
-            _rb = GetComponent<Rigidbody>();
-            if (_rb != null)
-            {
-                _rb.isKinematic = false;
-            }
+            if (!orb.Entity) return;
+            var control = orb.Entity.Get<GenBall.Enemy.OrbisControl>();
+            if (control != null && !control.Take(GenBall.Enemy.OrbState.Flying)) return;
+            var visual = orb.Entity.transform.Find("Model");
+            var go = visual ? Instantiate(visual.gameObject) : new GameObject();
+            go.name = "OrbProjection";
+            control?.Paint(go.transform);
+            go.transform.position = origin;
+            go.transform.localScale = Vector3.one * .7f;
+            var projectile = go.AddComponent<OrbProjectile>();
+            projectile._orb = orb;
+            projectile._owner = owner;
+            projectile._direction = direction.normalized;
+            projectile._config = config;
+            projectile._remaining = config.ProjectileLifetime;
         }
 
         private void FixedUpdate()
         {
-            if (_rb != null)
+            if (_resolved) return;
+            if (!_owner || !_orb.Entity || (_remaining -= Time.fixedDeltaTime) <= 0)
             {
-                _rb.velocity = _velocity;
-            }
-        }
-
-        private void Update()
-        {
-            if (!_armed)
-            {
-                _armTimeRemaining -= Time.deltaTime;
-                if (_armTimeRemaining <= 0f)
-                    _armed = true;
+                Resolve(null);
+                return;
             }
 
-            _lifetimeRemaining -= Time.deltaTime;
-            if (_lifetimeRemaining <= 0f)
+            float distance = _config.ProjectileSpeed * Time.fixedDeltaTime;
+            BattleEntity target = null;
+            Vector3 contact = default;
+            bool blocked = false;
+            foreach (var hit in Physics.SphereCastAll(transform.position, .35f, _direction, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                RevertToEnemy();
+                var entity = hit.collider.GetComponentInParent<BattleEntity>();
+                if (entity == _owner || hit.distance > distance) continue;
+                blocked = true;
+                distance = hit.distance;
+                contact = hit.point;
+                target = entity;
             }
-        }
-
-        private void OnCollisionEnter(Collision collision)
-        {
-            if (!_armed) return;
-
-            var hitEntity = collision.gameObject.GetComponentInParent<BattleEntity>();
-            if (hitEntity == null) return;
-
-            // Don't damage the owner
-            if (_owner != null && collision.gameObject == _owner) return;
-
-            // Don't damage other Orbis projectiles
-            if (collision.gameObject.GetComponent<OrbProjectile>() != null) return;
-
-            DealDamage(hitEntity, collision);
-            DestroyOrb();
-        }
-
-        private void DealDamage(BattleEntity hitEntity, Collision collision)
-        {
-            var damageReceiver = hitEntity.Get<DamageReceiverComponent>();
-            if (damageReceiver == null) return;
-
-            var knockDir = (collision.transform.position - transform.position).normalized;
-
-            var info = DamageInfo.Create(
-                defender: hitEntity.gameObject,
-                damage: _damage,
-                tags: null,
-                direction: knockDir,
-                impactForce: (int)_knockbackForce,
-                attacker: _owner ?? gameObject);
-            damageReceiver.TakeDamage(info);
-            ReferencePool.Release(info);
-
-            // Apply knockback force
-            var hitRb = collision.gameObject.GetComponent<Rigidbody>();
-            if (hitRb != null)
+            var start = transform.position;
+            transform.position += _direction * distance;
+            // Sweep only the unobstructed part of the step. A ring can intercept the
+            // projection before impact, but never through a closer enemy or wall.
+            var field = _owner.Get<IFieldReactions>();
+            if (field != null && field.Intercept(start, transform.position))
             {
-                hitRb.AddForce(knockDir * _knockbackForce, ForceMode.Impulse);
+                Resolve(null);
+                return;
             }
+            if (!blocked) return;
+            if (!target && _orb.Entity.Get<GenBall.Enemy.OrbisControl>()?.Kind == GenBall.Enemy.OrbisKind.Acid)
+                field?.AcidLanded(contact, .05f);
+            Resolve(target);
         }
 
-        private void RevertToEnemy()
+        private void Resolve(BattleEntity target)
         {
-            // Remove projectile — AI resumes normal control
-            Destroy(this);
-        }
-
-        private void DestroyOrb()
-        {
+            _resolved = true;
+            _orb.Release();
+            if (_orb.Entity && target && target.Has<EnemyDecisionLayer>() && target.Get<DamageReceiverComponent>()?.IsDead == false)
+            {
+                Damage(target);
+                Damage(_orb.Entity);
+            }
             Destroy(gameObject);
+        }
+
+        private void Damage(BattleEntity entity)
+        {
+            var info = DamageInfo.Create(entity.gameObject, _config.BaseDamage, new(), _direction,
+                attacker: _owner.gameObject);
+            SystemRepository.Instance.GetSystem<IDamageSystem>().ApplyDamage(info);
         }
 
         private void OnDestroy()
         {
-            // Reset velocity when projectile is removed (revert case)
-            if (_rb != null)
-                _rb.velocity = Vector3.zero;
+            if (!_resolved && _owner && _owner.gameObject.scene.isLoaded) _orb.Release();
         }
     }
 }

@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8dbc61b36a5473e9fa377dfa04177c1, type: 3}
+  m_Name: SunriseRoute
+  m_EditorClassIdentifier:
+  title: 假日出
+  revision: 1
+  approach:
+  - id: 采光井
+    waves: 0100000002000000
+    roster:
+  - id: 输送廊
+    waves: 0200000003000000
+    roster:
+  finale:
+    id: 灯塔基座
+    waves: 0500000006000000
+    roster: 0100000000000000000000000000000000000000010000000300000000000000020000000000000000000000
+  reveal: 主电源已切断。灯罩铭牌「地下照明设备 07」——原来那不是太阳。

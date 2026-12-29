@@ -67,6 +67,8 @@ namespace GenBall.BattleSystem.Framework
 
         private void OnDisable()
         {
+            Get<GenBall.Enemy.OrbisAttack>()?.Cancel();
+            Get<GenBall.Enemy.PlayerRestraint>()?.Release();
             foreach (var component in _updaters) Detach(component);
             _updates = null;
         }

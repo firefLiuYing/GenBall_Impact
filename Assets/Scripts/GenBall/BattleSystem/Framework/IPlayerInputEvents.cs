@@ -15,6 +15,7 @@ namespace GenBall.BattleSystem.Framework
         event Action<float> OnScroll;
         event Action<ButtonState> OnAbilitySecondary;
         event Action<ButtonState> OnAbilityWheel;
+        event Action<AbilityWeapon.AbilityWeaponId> OnAbilitySelect;
         Vector3 MoveDirection { get; }
         Vector2 ViewDelta { get; }
     }

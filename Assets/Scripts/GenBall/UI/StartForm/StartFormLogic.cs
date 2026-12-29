@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using GenBall.Map;
 using GenBall.Procedure;
 using GenBall.Procedure.Execute;
 using GenBall.Procedure.Game;
@@ -21,22 +22,19 @@ namespace GenBall.UI
 
         private readonly StartFormViewData _viewData = new();
 
-        protected override void OnFormCreated()
-        {
-            base.OnFormCreated();
-            View = BoundForm.GetComponentInChildren<StartFormView>();
-        }
-
         protected override void OnFormBound(UIFormScript form)
         {
             base.OnFormBound(form);
+            View = form.GetComponentInChildren<StartFormView>();
 
             // 订阅 UI 事件（View 按钮点击 → UIEventBus → Logic）
             Yueyn.UI.UIManager.Instance.UIEventRouter.Subscribe((int)UIEventKey.StartForm_NewGame, OnNewGame);
+            Yueyn.UI.UIManager.Instance.UIEventRouter.Subscribe((int)UIEventKey.StartForm_Relay, OnRelay);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Subscribe((int)UIEventKey.StartForm_Continue, OnContinue);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Subscribe((int)UIEventKey.StartForm_LoadGame, OnLoadGame);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Subscribe((int)UIEventKey.StartForm_CloseRequest, OnCloseRequest);
 
+            View.BindRoutes(LoadRelay, StartSunrise);
             _ = RefreshCanContinue();
         }
 
@@ -44,6 +42,7 @@ namespace GenBall.UI
         {
             // 取消 UI 事件订阅
             Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_NewGame, OnNewGame);
+            Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_Relay, OnRelay);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_Continue, OnContinue);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_LoadGame, OnLoadGame);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_CloseRequest, OnCloseRequest);
@@ -56,6 +55,7 @@ namespace GenBall.UI
         {
             // 兜底取消订阅
             Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_NewGame, OnNewGame);
+            Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_Relay, OnRelay);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_Continue, OnContinue);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_LoadGame, OnLoadGame);
             Yueyn.UI.UIManager.Instance.UIEventRouter.Unsubscribe((int)UIEventKey.StartForm_CloseRequest, OnCloseRequest);
@@ -67,28 +67,45 @@ namespace GenBall.UI
             return BusinessLogicManager.Instance.CreateLogic<StartFormLogic>();
         }
 
-        private async void OnNewGame()
-        {
-            var gameStartSystem = SystemRepository.Instance.GetSystem<IGameStartSystem>();
-            var context = await gameStartSystem.PrepareStartAsync(
-                new GameStartRequest { Type = GameStartType.NewGame });
+        private void OnNewGame() => StartGame(GameStartType.NewGame);
+        private void OnRelay() => StartGame(GameStartType.Relay);
+        private void OnContinue() => StartGame(GameStartType.Continue);
 
-            var launchSystem = SystemRepository.Instance.GetSystem<ILaunchSystem>();
-            launchSystem.StartGameWithContext(context);
+        private bool _starting;
+
+        private void StartSunrise()
+        {
+            var route = RelayRoute.Sunrise;
+            if (route) StartGame(GameStartType.Relay, RelayCheckpoint.Start(route));
         }
 
-        private async void OnContinue()
+        private string LoadRelay(bool sunrise, bool start)
         {
+            if ((SystemRepository.Instance.GetSystem<IGameManagerSystem>().Mode & RunningMode.LoadData) == 0)
+                return "已禁用演练读档";
+            var route = sunrise ? RelayRoute.Sunrise : null;
+            if (sunrise && !route) return "假日出配置缺失";
+            if (!RelaySaveStore.For(route).TryLoad(out var checkpoint, out var error)) return error;
+            if (start) StartGame(GameStartType.Relay, checkpoint);
+            return null;
+        }
+
+        private async void StartGame(GameStartType type, RelayCheckpoint checkpoint = default)
+        {
+            if (_starting) return;
+            _starting = true;
             var gameStartSystem = SystemRepository.Instance.GetSystem<IGameStartSystem>();
             var context = await gameStartSystem.PrepareStartAsync(
-                new GameStartRequest { Type = GameStartType.Continue });
+                new GameStartRequest { Type = type, Checkpoint = checkpoint });
 
+            if (!View) return;
             var launchSystem = SystemRepository.Instance.GetSystem<ILaunchSystem>();
             launchSystem.StartGameWithContext(context);
         }
 
         private void OnLoadGame()
         {
+            if (_starting) return;
             CloseForm();
             SaveSlotFormLogic.Open(saveIndex =>
             {

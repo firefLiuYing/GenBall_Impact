@@ -20,6 +20,9 @@ namespace GenBall.BattleSystem.Bullets
         private readonly Dictionary<int, BulletInstance> _active = new();
         private readonly Dictionary<(Scene scene, GameObject prefab), Stack<BulletVisual>> _visuals = new();
         public int ActiveCount => _active.Count;
+#if GENBALL_RELAY_SMOKE
+        internal event System.Action<BulletFireParams> Fired;
+#endif
 
         public void Init()
         {
@@ -67,6 +70,9 @@ namespace GenBall.BattleSystem.Bullets
             // Initialize bullet with return-to-pool callback
             bullet.Init(fireParams, config, visual, ReturnToPool);
             _active.Add(bullet.Id, bullet);
+#if GENBALL_RELAY_SMOKE
+            Fired?.Invoke(fireParams);
+#endif
 
             // Fire buff callbacks on source
             var sourceBuffContainer = fireParams.Source?.GetComponent<IBuffContainer>();

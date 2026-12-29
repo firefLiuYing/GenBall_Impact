@@ -62,6 +62,7 @@ namespace GenBall.Enemy.Visual
             bool alert = isPreparing || dashExecutor?.CurrentPhase == EnemyDashExecutor.Phase.Fly ||
                          dashExecutor?.CurrentPhase == EnemyDashExecutor.Phase.Charge ||
                          dashExecutor?.CurrentPhase == EnemyDashExecutor.Phase.Dash;
+            alert |= _entity?.Get<OrbisAttack>()?.Warning == true;
             if (_shell && alert != _alert)
             {
                 _alert = alert;

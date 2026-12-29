@@ -157,10 +157,10 @@ namespace GenBall.UI.Tests
             Assert.AreEqual(3, (int)BonfireMenuAction.Accessory);
         }
 
-        // ===== T9: BonfireFormLogic.FormType == WorldSpace (via reflection) =====
+        // ===== T9: BonfireFormLogic.FormType == Popup (via reflection) =====
 
         [Test]
-        public void BonfireFormLogic_FormType_IsWorldSpace()
+        public void BonfireFormLogic_FormType_IsPopup()
         {
             var instance = System.Activator.CreateInstance(typeof(BonfireFormLogic));
             var formTypeProp = typeof(BonfireFormLogic).GetProperty("FormType",
@@ -168,7 +168,7 @@ namespace GenBall.UI.Tests
 
             Assert.IsNotNull(formTypeProp, "FormType property should exist on BonfireFormLogic");
             var value = formTypeProp.GetValue(instance);
-            Assert.AreEqual(UIFormType.WorldSpace, value);
+            Assert.AreEqual(UIFormType.Popup, value);
         }
 
         // ===== T10: BonfireFormLogic.PrefabPath correct (via reflection) =====

@@ -33,6 +33,7 @@ namespace GenBall.UI
 
         /// <summary>请求关闭 StartForm</summary>
         StartForm_CloseRequest = 13,
+        StartForm_Relay = 14,
 
         // ===== SaveSlotForm 事件 =====
 

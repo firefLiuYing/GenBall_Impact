@@ -7,16 +7,14 @@ namespace GenBall.BattleSystem.AbilityWeapon.StackGun
         public string DisplayName => "匣纳之枪";
         public string IconResourcePath => "Assets/AssetBundles/UI/MainHud/Sprites/New/HalfHeart@4x.png";
 
-        // --- Absorption ---
-        public int MaxCapacity = 2;
-        public float AbsorbRadius = 3f;
-        public float AbsorbAngle = 60f; // half-angle of the absorb cone
+        public string PrefabPath => Weapons.Factory.WeaponEntityFactory.PrefabPath(Weapons.WeaponId.PulseCannon);
+        public string ModelPath => "Model";
 
-        // --- Projectile ---
-        public float ProjectileSpeed = 15f;
-        public float ArmTime = 0.3f;
-        public float ProjectileLifetime = 5f;
-        public int BaseDamage = 20;
-        public float KnockbackForce = 10f;
+        public int MaxCapacity => 2;
+        public float AbsorbRadius => 10f;
+        public float AbsorbAngle => 60f;
+        public float ProjectileSpeed => 22f;
+        public float ProjectileLifetime => 1.5f;
+        public int BaseDamage => 100;
     }
 }

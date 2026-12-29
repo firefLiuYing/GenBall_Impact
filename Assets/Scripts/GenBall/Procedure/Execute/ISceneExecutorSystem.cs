@@ -7,6 +7,7 @@ namespace GenBall.Procedure.Execute
     {
         public Vector3 SpawnPosition;
         public Quaternion SpawnRotation;
+        public Map.RelayCheckpoint Checkpoint;
         // TODO: 敌人出生列表 — 待场景配置系统设计
         // TODO: 场景特定初始化数据
     }

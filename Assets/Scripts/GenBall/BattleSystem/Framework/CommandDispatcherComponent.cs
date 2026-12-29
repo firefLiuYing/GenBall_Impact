@@ -90,6 +90,14 @@ namespace GenBall.BattleSystem.Framework
             _completionChecks.Remove(cmdType);
         }
 
+        // Player jumps share the movement channel, leaving the weapon action intact.
+        // Enemy jumps still use normal arbitration. Never queue a blocked jump.
+        public void IssuePlayerJump(JumpPhase phase)
+        {
+            if (phase == JumpPhase.Start && _activeCommand is { BlocksMove: true }) return;
+            RouteExecutor(typeof(JumpCommand), new JumpCommand(phase));
+        }
+
         /// <summary>
         /// Called by DecisionLayer each frame. Routes continuous commands directly
         /// (zeroing Move when blocked), action commands through the arbiter.

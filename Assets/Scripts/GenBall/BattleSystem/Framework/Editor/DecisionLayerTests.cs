@@ -28,6 +28,7 @@ namespace GenBall.BattleSystem.Framework.Tests
         public event Action<float> OnScroll;
         public event Action<ButtonState> OnAbilitySecondary;
         public event Action<ButtonState> OnAbilityWheel;
+        public event Action<GenBall.BattleSystem.AbilityWeapon.AbilityWeaponId> OnAbilitySelect;
 
         public Vector3 MoveDirection { get; set; }
         public Vector2 ViewDelta { get; set; }
@@ -68,6 +69,7 @@ namespace GenBall.BattleSystem.Framework.Tests
         public void SimulateScroll(float delta) => OnScroll?.Invoke(delta);
         public void SimulateAbilitySecondary(ButtonState state) => OnAbilitySecondary?.Invoke(state);
         public void SimulateAbilityWheel(ButtonState state) => OnAbilityWheel?.Invoke(state);
+        public void SelectAbility(GenBall.BattleSystem.AbilityWeapon.AbilityWeaponId id) => OnAbilitySelect?.Invoke(id);
     }
 
     public class MockCharacterGroundDetect : ICharacterGroundDetect
@@ -287,6 +289,35 @@ namespace GenBall.BattleSystem.Framework.Tests
         // ================================================================
 
         [Test]
+        public void JumpAndReleaseLeaveGunTriggerAlone()
+        {
+            _groundDetect.IsOnGround = true;
+            _input.SimulateFire(ButtonState.Down);
+            _input.SimulateJump(ButtonState.Down);
+            _input.SimulateJump(ButtonState.Up);
+            Assert.AreEqual(2, _jump.CallCount);
+            Assert.IsTrue(_attack.IsAttacking);
+            Assert.IsInstanceOf<AttackCommand>(_dispatcher.ActiveCommand);
+        }
+
+        [Test]
+        public void DashOwnsVelocityAndDiscardsBlockedInput()
+        {
+            _groundDetect.IsOnGround = true;
+            _input.SimulateDash(ButtonState.Down);
+            var calls = _move.CallCount;
+            _playerDecision.LogicUpdate(.016f);
+            _input.SimulateJump(ButtonState.Down);
+            _input.SimulateAbilitySecondary(ButtonState.Down);
+            Assert.AreEqual(calls, _move.CallCount);
+            Assert.AreEqual(0, _dispatcher.BufferedCount);
+            _dash.IsDashing = false;
+            _dispatcher.LogicUpdate(.016f);
+            Assert.IsFalse(_dispatcher.HasActiveAction);
+            Assert.AreEqual(0, _jump.CallCount);
+        }
+
+        [Test]
         public void DashCommand_Issued_WhenCooldownReady()
         {
             _input.MoveDirection = Vector3.forward;
@@ -354,6 +385,18 @@ namespace GenBall.BattleSystem.Framework.Tests
         // ================================================================
         // ATTACK COMMAND (event-driven)
         // ================================================================
+
+        [Test]
+        public void HeldFireAcrossRetry_WaitsForReleaseAndNextPress()
+        {
+            _playerDecision.WaitForFireRelease = true;
+            _input.SimulateFire(ButtonState.Down);
+            _input.SimulateFire(ButtonState.Hold);
+            Assert.Zero(_attack.CallCount);
+            _input.SimulateFire(ButtonState.Up);
+            _input.SimulateFire(ButtonState.Down);
+            Assert.That(_attack.LastCommand.TriggerState, Is.EqualTo(ButtonState.Down));
+        }
 
         [Test]
         public void AttackCommand_Issued_WhenFirePressed()

@@ -76,12 +76,12 @@ namespace GenBall.Procedure.Execute
             if (!_isLoading || _asyncOp == null)
                 return;
 
-            // Check for timeout
-            if (Time.unscaledTime - _loadStartTime > LoadTimeout)
+            // Unity cannot cancel this operation. Never initialize the previous scene
+            // or notify subscribers multiple times while activation is pending.
+            if (!_asyncOp.isDone && Time.unscaledTime - _loadStartTime > LoadTimeout)
             {
-                Debug.LogError($"[SceneLoadSystem] Scene load timed out for \"{_targetSceneName}\" after {LoadTimeout} seconds.");
-                CEventRouter.Instance.FireNow((int)GlobalEventId.LoadingComplete);
-                return;
+                Debug.LogWarning($"[SceneLoadSystem] Still waiting for \"{_targetSceneName}\" after {LoadTimeout} seconds.");
+                _loadStartTime = Time.unscaledTime;
             }
 
             // Report normalized progress (0 → 0.9 → completed)

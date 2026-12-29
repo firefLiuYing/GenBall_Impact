@@ -44,6 +44,19 @@ namespace GenBall.BattleSystem.Mover
             Rigidbody.velocity = velocity;
         }
 
+        public void Teleport(Vector3 position, Quaternion rotation)
+        {
+            Velocity = _storedVelocity = _storedAngularVelocity = Vector3.zero;
+            if (!Rigidbody.isKinematic)
+            {
+                Rigidbody.velocity = Vector3.zero;
+                Rigidbody.angularVelocity = Vector3.zero;
+            }
+            Rigidbody.position = position;
+            Rigidbody.rotation = rotation;
+            transform.SetPositionAndRotation(position, rotation);
+        }
+
         public void SetPosition(Vector3 position)
         {
             if (_isPhysicsPaused) return;

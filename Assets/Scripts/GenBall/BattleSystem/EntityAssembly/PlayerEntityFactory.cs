@@ -64,6 +64,8 @@ namespace GenBall.BattleSystem.EntityAssembly
             stats.GetOrCreate("MaxShield", 100f);
             stats.GetOrCreate("Shield", 100f);
             entity.RegisterComponent(stats);
+            var loadout = new WeaponLoadout(stats);
+            entity.RegisterComponent(loadout);
 
             // 4. Create EventDispatcherComponent
             var eventDispatcher = new EventDispatcherComponent(entity);
@@ -106,7 +108,7 @@ namespace GenBall.BattleSystem.EntityAssembly
 
             // 8. Create input adapter and decision layer (event-driven)
             var inputAdapter = new PlayerInputAdapter(inputHandler);
-            var decisionLayer = new PlayerDecisionLayer(entity, inputAdapter);
+            var decisionLayer = new PlayerDecisionLayer(entity, inputAdapter, config);
             decisionLayer.Dispatcher = dispatcher;
 
             // 9. Create DeathComponent
@@ -132,6 +134,7 @@ namespace GenBall.BattleSystem.EntityAssembly
             entity.RegisterComponent(hitReaction);
             entity.RegisterComponent(weaponAttackExecutor);
             entity.RegisterComponent(visibilityExecutor);
+            entity.RegisterComponent(new GenBall.Enemy.PlayerRestraint(entity));
             entity.RegisterComponent(wheelExecutor);
             entity.RegisterComponentAs<IWheel>(wheelExecutor);
 
@@ -153,6 +156,9 @@ namespace GenBall.BattleSystem.EntityAssembly
             eventDispatcher.Subscribe<StatChangedEventData>((int)EntityEventId.StatChanged,
                 data =>
                 {
+                    if (data.StatName == "Shield" || data.StatName == "MaxShield") loadout.RefreshShield();
+                    if (data.StatName == "MaxShield")
+                        CEventRouter.Instance.FireNow((int)GlobalEventId.MaxArmorChanged, (int)data.NewValue);
                     if (data.StatName == "Shield")
                         CEventRouter.Instance.FireNow((int)GlobalEventId.ArmorChanged, (int)data.NewValue);
                 });
@@ -161,6 +167,7 @@ namespace GenBall.BattleSystem.EntityAssembly
             CEventRouter.Instance.FireNow((int)GlobalEventId.HealthChanged, (int)stats.GetValue("CurrentHealth"));
             CEventRouter.Instance.FireNow((int)GlobalEventId.MaxHealthChanged, (int)stats.GetValue("MaxHealth"));
             CEventRouter.Instance.FireNow((int)GlobalEventId.ArmorChanged, (int)stats.GetValue("Shield"));
+            CEventRouter.Instance.FireNow((int)GlobalEventId.MaxArmorChanged, (int)stats.GetValue("MaxShield"));
 
             var evolution = SystemRepository.Instance.GetSystem<IEvolutionSystem>();
             var weaponId = evolution?.CurrentStage?.weaponId ?? WeaponId.Pistol;
@@ -178,6 +185,7 @@ namespace GenBall.BattleSystem.EntityAssembly
             // Bind combat state and ability weapon systems to player
             SystemRepository.Instance.GetSystem<ICombatStateSystem>()?.BindPlayer(entity);
             var abilitySys = SystemRepository.Instance.GetSystem<IAbilityWeaponSystem>();
+            entity.Get<PlayerDecisionLayer>().Abilities = abilitySys;
             abilitySys?.BindPlayer(entity, weaponAttackExecutor, visibilityExecutor);
         }
     }
@@ -190,7 +198,7 @@ namespace GenBall.BattleSystem.EntityAssembly
         public void OnDeath(DeathInfo deathInfo)
         {
             Debug.Log($"[PlayerDeath] Player died. Killer: {deathInfo.Killer}");
-            // TODO Phase D: death animation → respawn flow → game-over UI
+            deathInfo.Victim.GetComponent<BattleEntity>()?.Get<GenBall.Enemy.PlayerRestraint>()?.Release();
         }
     }
 }

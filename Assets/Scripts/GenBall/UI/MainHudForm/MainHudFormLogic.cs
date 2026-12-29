@@ -20,6 +20,7 @@ namespace GenBall.UI
         // ### GENERATED_BINDINGS_END ###
 
         private readonly MainHudFormViewData _viewData = new();
+        protected override bool CloseImmediately => true;
 
         protected override void OnFormCreated()
         {
@@ -31,9 +32,11 @@ namespace GenBall.UI
         {
             base.OnFormBound(form);
 
+            CEventRouter.Instance.Subscribe<bool, bool>((int)GlobalEventId.EnemyHit, OnEnemyHit);
             CEventRouter.Instance.Subscribe<string, bool>((int)GlobalEventId.TrialStatusChanged, OnTrialStatusChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.HealthChanged, OnHealthChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.ArmorChanged, OnArmorChanged);
+            CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.MaxArmorChanged, OnMaxArmorChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.MaxHealthChanged, OnMaxHealthChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.KillPointsChanged, OnKillPointsChanged);
             CEventRouter.Instance.Subscribe<int>((int)GlobalEventId.LevelChanged, OnWeaponLevelChanged);
@@ -48,9 +51,11 @@ namespace GenBall.UI
 
         protected override void OnFormUnbound(UIFormScript form)
         {
+            CEventRouter.Instance.Unsubscribe<bool, bool>((int)GlobalEventId.EnemyHit, OnEnemyHit);
             CEventRouter.Instance.Unsubscribe<string, bool>((int)GlobalEventId.TrialStatusChanged, OnTrialStatusChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.HealthChanged, OnHealthChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.ArmorChanged, OnArmorChanged);
+            CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.MaxArmorChanged, OnMaxArmorChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.MaxHealthChanged, OnMaxHealthChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.KillPointsChanged, OnKillPointsChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.LevelChanged, OnWeaponLevelChanged);
@@ -62,10 +67,12 @@ namespace GenBall.UI
 
         protected override void OnFormDestroying()
         {
+            CEventRouter.Instance.Unsubscribe<bool, bool>((int)GlobalEventId.EnemyHit, OnEnemyHit);
             CEventRouter.Instance.Unsubscribe<string, bool>((int)GlobalEventId.TrialStatusChanged, OnTrialStatusChanged);
             // 兜底取消订阅
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.HealthChanged, OnHealthChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.ArmorChanged, OnArmorChanged);
+            CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.MaxArmorChanged, OnMaxArmorChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.MaxHealthChanged, OnMaxHealthChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.KillPointsChanged, OnKillPointsChanged);
             CEventRouter.Instance.Unsubscribe<int>((int)GlobalEventId.LevelChanged, OnWeaponLevelChanged);
@@ -78,17 +85,34 @@ namespace GenBall.UI
             return BusinessLogicManager.Instance.CreateLogic<MainHudFormLogic>();
         }
 
-        private void OnTrialStatusChanged(string message, bool result) => View?.ShowTrialStatus(message, result);
+        private void OnTrialStatusChanged(string message, bool result)
+        {
+            // A scene owner can clear its status after Unity has destroyed the HUD on quit.
+            if (View && View.ImgAim) View.ShowTrialStatus(message, result);
+        }
+
+        private void OnEnemyHit(bool lethal, bool periodic)
+        {
+            if (View) View.ShowHit(lethal, periodic);
+        }
 
         private void OnHealthChanged(int health)
         {
+            if (View && health < _viewData.Health) View.ShowDamage(false, false);
             _viewData.Health = health;
             RefreshDisplay();
         }
 
         private void OnArmorChanged(int armor)
         {
+            if (View && armor < _viewData.Armor) View.ShowDamage(true, armor == 0);
             _viewData.Armor = armor;
+            RefreshDisplay();
+        }
+
+        private void OnMaxArmorChanged(int maxArmor)
+        {
+            _viewData.MaxArmor = maxArmor;
             RefreshDisplay();
         }
 

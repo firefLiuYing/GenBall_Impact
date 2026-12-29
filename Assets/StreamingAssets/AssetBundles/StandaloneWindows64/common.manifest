@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 40352494
+CRC: 1782552515
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 2764abd4af9b58dafbe8301ef58f0f73
+    Hash: 331803072c0e8b0ff6aa1b759514787b
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 51e81bfbddf8042e026adc779be24224
+    Hash: d39514b54a7481565f042ebe1ed8bde2
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 2764abd4af9b58dafbe8301ef58f0f73
+    Hash: 331803072c0e8b0ff6aa1b759514787b
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -102,6 +102,16 @@ SerializeReferenceClassIdentifiers:
 - AssemblyName: Assembly-CSharp
   ClassName: GenBall.Enemy.AI.AIStateConfig
 - AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputAction
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputActionMap
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputBinding
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputControlScheme
+- AssemblyName: Unity.InputSystem
+  ClassName: UnityEngine.InputSystem.InputControlScheme/DeviceRequirement
+- AssemblyName: Unity.InputSystem
   ClassName: UnityEngine.InputSystem.PlayerInput/ActionEvent
 - AssemblyName: Unity.InputSystem
   ClassName: UnityEngine.InputSystem.PlayerInput/ControlsChangedEvent
@@ -129,8 +139,9 @@ Assets:
 - Assets/AssetBundles/Common/Orbis/Components/AttackCollider.prefab
 - Assets/AssetBundles/Common/Orbis/NormalOrbis/Prefab/NormalOrbis.prefab
 - Assets/AssetBundles/Common/Player/Prefab/Player.prefab
-- Assets/AssetBundles/Common/Bullet/RayBullet.prefab
+- Assets/AssetBundles/Common/Weapon/Shotgun.prefab
 - Assets/AssetBundles/Common/Bullet/Material/RayBullet.mat
+- Assets/AssetBundles/Common/Bullet/RayBullet.prefab
 - Assets/AssetBundles/Common/Orbis/NormalOrbis/Prefab/OrbisShell.shader
 Dependencies:
 - D:/Apps/Unity/Unity Project/GenBall_Impact/Assets/StreamingAssets/AssetBundles/StandaloneWindows64/config

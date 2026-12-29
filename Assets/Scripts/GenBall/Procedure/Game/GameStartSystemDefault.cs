@@ -36,6 +36,8 @@ namespace GenBall.Procedure.Game
             {
                 case GameStartType.NewGame:
                     return PrepareNewGame();
+                case GameStartType.Relay:
+                    return PrepareNewGame(RelayRange.SceneName, request.Checkpoint);
                 case GameStartType.Continue:
                     return await PrepareContinueGame();
                 case GameStartType.LoadGame:
@@ -45,14 +47,18 @@ namespace GenBall.Procedure.Game
             }
         }
 
-        private GameStartContext PrepareNewGame()
+        private GameStartContext PrepareNewGame(string scene = null, RelayCheckpoint checkpoint = default)
         {
             // Set default provider state (in memory only, no disk write)
-            var scene = GetStartSceneName();
-            var startPoint = _configProvider.GetConfig<SceneConfigCollection>()?.scenes
-                .FirstOrDefault(s => s.sceneName == scene)?.defaultSavePointId ?? 0;
+            scene ??= GetStartSceneName();
+            var startPoint = checkpoint.AtStation
+                ? RelayRange.Station
+                : _configProvider.GetConfig<SceneConfigCollection>()?.scenes
+                    .FirstOrDefault(s => s.sceneName == scene)?.defaultSavePointId ?? 0;
             SetProviderDefaults(scene, startPoint);
-            SystemRepository.Instance.GetSystem<IEvolutionSystem>()?.ResetProgress();
+            // Relay restores once, after the previous scene has unloaded.
+            if (scene != RelayRange.SceneName)
+                SystemRepository.Instance.GetSystem<IEvolutionSystem>()?.ResetProgress();
 
             // New games don't have a save index until first save
             _gameManager.CurSaveIndex = -1;
@@ -68,6 +74,7 @@ namespace GenBall.Procedure.Game
                 TargetSavePointIndex = startPoint,
                 GameData = gameData,
                 IsNewGame = true,
+                Checkpoint = checkpoint,
             };
         }
 

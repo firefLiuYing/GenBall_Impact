@@ -25,12 +25,14 @@ namespace GenBall.BattleSystem.Framework
 
         public void TakeDamage(DamageInfo damageInfo)
         {
-            if (IsDead || IsInvincible) return;
+            if (IsDead || IsInvincible || _entity.Get<GenBall.Enemy.OrbisControl>()?.Contained == true) return;
 
             var stats = _entity.Get<StatComponent>();
             if (stats == null) return;
 
             int damage = damageInfo.Damage.GetValue();
+            if (damage <= 0) return;
+            bool periodic = damageInfo.Tags?.Contains(BurnEffect.Tag) == true;
             var oldHealth = stats.GetValue("CurrentHealth");
 
             // Shield absorbs damage first
@@ -43,7 +45,7 @@ namespace GenBall.BattleSystem.Framework
                     {
                         stats.SetBase("Shield", shield - damage);
                         var newHealth = stats.GetValue("CurrentHealth");
-                        FireHealthChanged(oldHealth, newHealth, stats.GetValue("MaxHealth"), damageInfo.Attacker);
+                        FireHealthChanged(oldHealth, newHealth, stats.GetValue("MaxHealth"), damageInfo.Attacker, periodic);
                         return;
                     }
                     else
@@ -60,7 +62,7 @@ namespace GenBall.BattleSystem.Framework
             stats.SetBase("CurrentHealth", newCurrentHealth);
 
             FireHealthChanged(oldHealth, stats.GetValue("CurrentHealth"),
-                stats.GetValue("MaxHealth"), damageInfo.Attacker);
+                stats.GetValue("MaxHealth"), damageInfo.Attacker, periodic);
         }
 
         public void Heal(int healAmount)
@@ -84,7 +86,8 @@ namespace GenBall.BattleSystem.Framework
             IsDead = true;
         }
 
-        private void FireHealthChanged(float oldHealth, float newHealth, float maxHealth, GameObject damageSource)
+        private void FireHealthChanged(float oldHealth, float newHealth, float maxHealth, GameObject damageSource,
+            bool periodic = false)
         {
             var ed = _entity.Get<EventDispatcherComponent>();
             if (ed == null) return;
@@ -96,6 +99,7 @@ namespace GenBall.BattleSystem.Framework
                     NewHealth = newHealth,
                     MaxHealth = maxHealth,
                     DamageSource = damageSource,
+                IsPeriodic = periodic,
                 });
         }
     }

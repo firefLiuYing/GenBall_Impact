@@ -657,7 +657,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: 开始试炼
+  m_Text: 火力试炼
 --- !u!1 &4914942240577445528
 GameObject:
   m_ObjectHideFlags: 0
@@ -936,4 +936,4 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "GENBALL <color=#61E6FF>IMPACT</color>\n<size=33>火 力 试 炼</size>"
+  m_Text: "GENBALL <color=#61E6FF>IMPACT</color>\n<size=33>战 斗 训 练</size>"

@@ -6,6 +6,7 @@ using GenBall.BattleSystem.Framework;
 using GenBall.BattleSystem.Mover;
 using GenBall.Enemy.Attack;
 using GenBall.Enemy.Detect;
+using GenBall.Enemy.Visual;
 using GenBall.Framework.Entity;
 using UnityEngine;
 using Yueyn.Main;
@@ -48,6 +49,7 @@ namespace GenBall.BattleSystem.Executors
 
         // Charge state
         private float _chargeTimer;
+        private LineRenderer _lockLine;
 
         // Dash state
         private Vector3 _dashDirection;
@@ -157,6 +159,9 @@ namespace GenBall.BattleSystem.Executors
             // Exit current state
             switch (_state)
             {
+                case Phase.Charge:
+                    if (_lockLine) _lockLine.enabled = false;
+                    break;
                 case Phase.Fly:
                     _mover.SetVelocity(Vector3.zero);
                     break;
@@ -232,6 +237,9 @@ namespace GenBall.BattleSystem.Executors
             _chargeTimer = 0f;
             // The player can now sidestep. Do not sample their position again on launch.
             _targetPos = _detector.CurrentTarget.transform.position + _config.dashHeightOffset * Vector3.up;
+            if (!_lockLine) _lockLine = CombatLine.Create(_entity.transform, new Color(1, .65f, .12f), .035f);
+            _lockLine.enabled = true;
+            CombatLine.Segment(_lockLine, _entity.transform.position, _targetPos);
         }
 
         private void EnterDash()
@@ -272,14 +280,19 @@ namespace GenBall.BattleSystem.Executors
 
             if (!GroundDetection()) return;
             var target = _detector.CurrentTarget.GetComponent<BattleEntity>();
+            if (TryReserve(target, _config.attackSpacing)) TransitionTo(Phase.Prepare);
+        }
+
+        internal static bool TryReserve(BattleEntity target, float delay)
+        {
             if (!target.TryGet<AttackSpacing>(out var spacing))
             {
                 spacing = new AttackSpacing();
                 target.RegisterComponent(spacing);
             }
-            if (spacing.Remaining > 0f) return;
-            spacing.Remaining = _config.attackSpacing;
-            TransitionTo(Phase.Prepare);
+            if (spacing.Remaining > 0f) return false;
+            spacing.Remaining = delay;
+            return true;
         }
 
         private void UpdatePrepare(float deltaTime)

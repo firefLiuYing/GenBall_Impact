@@ -11,4 +11,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/YueynTestMap.unity
     guid: 9c58271144a162c489beab0f16026c9d
+  - enabled: 1
+    path: Assets/Scenes/RelayRange.unity
+    guid: 60f93f9c8b510bd458d9c41522d00c6c
   m_configObjects: {}

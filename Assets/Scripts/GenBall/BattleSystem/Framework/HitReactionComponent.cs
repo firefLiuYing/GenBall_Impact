@@ -41,7 +41,7 @@ namespace GenBall.BattleSystem.Framework
         private void OnHealthChanged(HealthChangedEventData data)
         {
             // Only trigger stun on actual health loss (not shield-only damage)
-            if (data.NewHealth >= data.OldHealth)
+            if (data.IsPeriodic || data.NewHealth >= data.OldHealth)
                 return;
 
             if (_dispatcher == null)

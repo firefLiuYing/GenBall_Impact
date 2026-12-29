@@ -99,12 +99,18 @@ namespace GenBall.Procedure.Execute
 
             var initContext = new SceneInitContext
             {
+                Checkpoint = startContext.Checkpoint,
                 SpawnPosition = savePoint?.spawnPosition ?? Vector3.zero,
                 SpawnRotation = savePoint?.spawnRotation ?? Quaternion.identity,
             };
 
             var executor = SystemRepository.Instance.GetSystem<ISceneExecutorSystem>();
             executor.ExecuteSceneSetup(initContext);
+        }
+
+        public override void OnExit(ILaunchSystem context)
+        {
+            CEventRouter.Instance.Unsubscribe((int)GlobalEventId.LoadingComplete, OnLoadingComplete);
         }
 
         /// <summary>

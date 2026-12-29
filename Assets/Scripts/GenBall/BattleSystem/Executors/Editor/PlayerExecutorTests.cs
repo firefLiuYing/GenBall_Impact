@@ -339,6 +339,25 @@ namespace GenBall.BattleSystem.Executors.Tests
         }
 
         [Test]
+        public void RecoveryAndInterruptAreVulnerable()
+        {
+            var entity = _gameObject.GetComponent<BattleEntity>();
+            var receiver = new DamageReceiverComponent(entity);
+            entity.RegisterComponent(receiver);
+            _executor.Dash(new DashCommand(Vector3.forward, DashSpeed));
+            Assert.IsTrue(receiver.IsInvincible);
+            typeof(PlayerDashExecutor).GetField("_dashStartTime", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(_executor, Time.time - InvincibleTime - EndingTime / 2);
+            _executor.LogicUpdate(.016f);
+            Assert.IsTrue(_executor.IsDashing);
+            Assert.IsFalse(receiver.IsInvincible);
+            _executor.Dash(new DashCommand(Vector3.zero, 0));
+            Assert.IsFalse(_executor.IsDashing);
+            Assert.IsFalse(receiver.IsInvincible);
+            Assert.AreEqual(Vector3.zero, _mover.Velocity);
+        }
+
+        [Test]
         public void IsDashing_InitiallyFalse()
         {
             Assert.That(_executor.IsDashing, Is.False);
@@ -430,7 +449,9 @@ namespace GenBall.BattleSystem.Executors.Tests
         [Test]
         public void MoveDirection_MapsFromInputHandler()
         {
-            SetPrivateProperty(_inputHandler, "MoveDirection", new Vector3(1, 0, 0));
+            // The adapter must see the new input before the next physics step.
+            typeof(InputHandler).GetField("_moveInput", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(_inputHandler, Vector2.right);
 
             Assert.That(_adapter.MoveDirection, Is.EqualTo(new Vector3(1, 0, 0)));
         }

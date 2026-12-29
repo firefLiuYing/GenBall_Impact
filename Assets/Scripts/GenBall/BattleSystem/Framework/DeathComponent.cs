@@ -13,6 +13,7 @@ namespace GenBall.BattleSystem
         public float NewHealth;
         public float MaxHealth;
         public GameObject DamageSource;
+        public bool IsPeriodic;
     }
 
     /// <summary>

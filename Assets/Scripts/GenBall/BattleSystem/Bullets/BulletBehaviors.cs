@@ -124,10 +124,15 @@ namespace GenBall.BattleSystem.Bullets
             return false;
         }
 
-        protected void ApplyDamage(BulletInstance bullet, HitResult hit)
+        internal static void ApplyDamage(BulletInstance bullet, HitResult hit)
         {
             var damageSystem = SystemRepository.Instance.GetSystem<IDamageSystem>();
-            if (damageSystem == null) return;
+            if (damageSystem == null || !hit.Target) return;
+            var entity = hit.Target.GetComponentInParent<BattleEntity>();
+            if (entity && (entity.gameObject == bullet.Source ||
+                !bullet.DamagedEntities.Add(entity.GetInstanceID()))) return;
+            var receiver = entity ? entity.Get<DamageReceiverComponent>() : null;
+            int health = receiver?.Health ?? 0;
 
             var damageInfo = DamageInfo.Create(
                 hit.Target,
@@ -138,6 +143,8 @@ namespace GenBall.BattleSystem.Bullets
                 bullet.Source);
 
             damageSystem.ApplyDamage(damageInfo);
+            if (bullet.Incendiary && entity && receiver != null && receiver.Health > 0 && receiver.Health < health)
+                entity.Get<BurnEffect>()?.Ignite(bullet.Source);
         }
     }
 
@@ -155,19 +162,7 @@ namespace GenBall.BattleSystem.Bullets
 
         public bool OnHit(BulletInstance bullet, HitResult hit)
         {
-            // Apply damage via DealDamageBehavior's logic
-            var damageSystem = SystemRepository.Instance.GetSystem<IDamageSystem>();
-            if (damageSystem != null)
-            {
-                var damageInfo = DamageInfo.Create(
-                    hit.Target,
-                    bullet.FinalDamage,
-                    new List<string> { "Bullet" },
-                    bullet.Direction,
-                    0,
-                    bullet.Source);
-                damageSystem.ApplyDamage(damageInfo);
-            }
+            DealDamageBehavior.ApplyDamage(bullet, hit);
 
             bullet.CurrentPenetrationCount++;
             return bullet.CurrentPenetrationCount < _maxPenetrations;
@@ -191,19 +186,7 @@ namespace GenBall.BattleSystem.Bullets
 
         public bool OnHit(BulletInstance bullet, HitResult hit)
         {
-            // Apply damage
-            var damageSystem = SystemRepository.Instance.GetSystem<IDamageSystem>();
-            if (damageSystem != null)
-            {
-                var damageInfo = DamageInfo.Create(
-                    hit.Target,
-                    bullet.FinalDamage,
-                    new List<string> { "Bullet" },
-                    bullet.Direction,
-                    0,
-                    bullet.Source);
-                damageSystem.ApplyDamage(damageInfo);
-            }
+            DealDamageBehavior.ApplyDamage(bullet, hit);
 
             // Reflect velocity
             bullet.Velocity = Vector3.Reflect(bullet.Velocity, hit.Normal) * _damping;
@@ -232,29 +215,16 @@ namespace GenBall.BattleSystem.Bullets
 
         public bool OnHit(BulletInstance bullet, HitResult hit)
         {
-            // First apply direct damage
+            DealDamageBehavior.ApplyDamage(bullet, hit);
             var damageSystem = SystemRepository.Instance.GetSystem<IDamageSystem>();
             if (damageSystem != null)
             {
-                var damageInfo = DamageInfo.Create(
-                    hit.Target,
-                    bullet.FinalDamage,
-                    new List<string> { "Bullet" },
-                    bullet.Direction,
-                    0,
-                    bullet.Source);
-                damageSystem.ApplyDamage(damageInfo);
-
-                // One hit per entity, even for the body + attack + barrier colliders.
-                var direct = hit.Target.GetComponentInParent<BattleEntity>();
-                var owner = bullet.Source != null ? bullet.Source.transform.root : null;
-                var affected = new HashSet<BattleEntity>();
                 var colliders = Physics.OverlapSphere(hit.Point, _aoeRadius, _targetMask);
                 foreach (var col in colliders)
                 {
                     var target = col.GetComponentInParent<BattleEntity>();
-                    if (target == null || target == direct || target.transform.root == owner ||
-                        !target.Has<DamageReceiverComponent>() || !affected.Add(target)) continue;
+                    if (target == null || target.gameObject == bullet.Source ||
+                        !target.Has<DamageReceiverComponent>() || !bullet.DamagedEntities.Add(target.GetInstanceID())) continue;
 
                     var aoeInfo = DamageInfo.Create(
                         target.gameObject,

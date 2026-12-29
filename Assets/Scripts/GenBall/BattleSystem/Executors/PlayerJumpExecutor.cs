@@ -89,7 +89,7 @@ namespace GenBall.BattleSystem.Executors
             switch (cmd.Phase)
             {
                 case JumpPhase.Start:
-                    if (_groundDetect.IsOnGround)
+                    if (!IsJumping && _groundDetect.IsOnGround)
                     {
                         _phase = InternalPhase.Holding;
                         _jumpStartTime = Time.time;

@@ -9,5 +9,6 @@ namespace GenBall.Procedure.Execute
         string StartSceneName { get; }
         void SkipStartupLoading();
         void StartGameWithContext(GameStartContext context);
+        void ReturnToTitle();
     }
 }

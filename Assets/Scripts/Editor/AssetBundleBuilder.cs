@@ -1,3 +1,6 @@
+using GenBall.BattleSystem.Weapons;
+using GenBall.BattleSystem.Weapons.Accessory;
+using GenBall.BattleSystem.Weapons.Factory;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -37,13 +40,64 @@ namespace Yueyn.Editor
                 BuildWindowsPlayerTo(path);
         }
 
-        public static void BuildWindowsPlayerTo(string path)
+        public static void BuildRelayPlayer() => BuildWindowsPlayerTo("Builds/RelayRange/GenBall.exe");
+
+        public static void BuildRelaySmoke() =>
+            BuildWindowsPlayerTo("Builds/RelaySmoke/GenBall.exe", "GENBALL_RELAY_SMOKE");
+
+        public static string ValidateLoadout(EvolutionConfig evolution, System.Func<string, GameObject> prefab)
         {
+            var error = LoadoutCatalog.Validate(LoadoutCatalog.Modules);
+            if (error != null) return error;
+            if (!evolution || evolution.stageConfigs == null || evolution.stageConfigs.Count != 3)
+                return $"缺少枪械阶段 {EvolutionSystem.ConfigPath}";
+            var bullets = AssetDatabase.LoadAssetAtPath<GenBall.Framework.Config.BulletConfigCollection>(
+                "Assets/Resources/Configs/BulletConfigCollection.asset");
+            var ids = new System.Collections.Generic.HashSet<WeaponId>();
+            int previous = -1;
+            foreach (var stage in evolution.stageConfigs)
+            {
+                if (stage == null || !System.Enum.IsDefined(typeof(WeaponId), stage.weaponId) ||
+                    !ids.Add(stage.weaponId) || string.IsNullOrWhiteSpace(stage.displayName) ||
+                    stage.needKillPoints <= previous || (previous < 0 && stage.needKillPoints != 0))
+                    return "枪械编号、名称或进化门槛无效";
+                previous = stage.needKillPoints;
+            }
+            var alt = evolution.shotgun;
+            if (evolution.stageConfigs[0].weaponId != WeaponId.Pistol ||
+                evolution.stageConfigs[1].weaponId != WeaponId.Rifle ||
+                evolution.stageConfigs[2].weaponId != WeaponId.PulseCannon ||
+                alt == null || alt.weaponId != WeaponId.Shotgun || string.IsNullOrWhiteSpace(alt.displayName) ||
+                alt.needKillPoints != evolution.stageConfigs[1].needKillPoints)
+                return "默认进化路线或二阶霰弹枪配置无效";
+            foreach (var stage in evolution.stageConfigs.Append(alt))
+            {
+                if (stage.maxLoad != LoadoutCatalog.Budget) return "共用配件的阶段负载必须一致";
+                var path = WeaponEntityFactory.PrefabPath(stage.weaponId);
+                var gun = prefab(path);
+                if (!WeaponEntityFactory.Usable(stage.weaponId, gun, bullets)) return $"枪械、装配或子弹资源无效 {path}";
+            }
+            var stack = LoadoutCatalog.StackGun;
+            var casing = prefab(stack.PrefabPath);
+            if (!casing || !casing.transform.Find(stack.ModelPath)) return $"缺少匣纳模型 {stack.PrefabPath}";
+            if (!AssetDatabase.LoadAssetAtPath<Sprite>(stack.IconResourcePath)) return $"缺少匣纳图标 {stack.IconResourcePath}";
+            return null;
+        }
+
+        public static void BuildWindowsPlayerTo(string path, params string[] defines)
+        {
+            var route = GenBall.Map.RelayRoute.Sunrise;
+            if (!route) throw new BuildFailedException("缺少 Resources/Configs/SunriseRoute");
+            if (route.Validate() is { } invalid) throw new BuildFailedException($"SunriseRoute: {invalid}");
+            var error = ValidateLoadout(AssetDatabase.LoadAssetAtPath<EvolutionConfig>(EvolutionSystem.ConfigPath),
+                AssetDatabase.LoadAssetAtPath<GameObject>);
+            if (error != null) throw new BuildFailedException(error);
             const BuildTarget target = BuildTarget.StandaloneWindows64;
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.FirstOrDefault() != "Assets/Scenes/Launcher.unity" ||
-                !scenes.Contains("Assets/Scenes/YueynTestMap.unity"))
-                throw new BuildFailedException("Enable Launcher first and YueynTestMap in Build Settings.");
+                !scenes.Contains("Assets/Scenes/YueynTestMap.unity") ||
+                !scenes.Contains("Assets/Scenes/RelayRange.unity"))
+                throw new BuildFailedException("Enable Launcher first, then YueynTestMap and RelayRange in Build Settings.");
 
             // Unity may still report a successful player build with a broken shader.
             foreach (var guid in AssetDatabase.FindAssets("t:Shader", new[] { "Assets" }))
@@ -60,6 +114,7 @@ namespace Yueyn.Editor
                 target = target,
                 scenes = scenes,
                 locationPathName = path,
+                extraScriptingDefines = defines,
                 assetBundleManifestPath = manifestPath
             });
             if (report.summary.result != BuildResult.Succeeded)

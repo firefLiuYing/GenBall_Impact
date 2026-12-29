@@ -10,7 +10,7 @@ namespace GenBall.BattleSystem.Command
 
         public int InterruptPriority { get; }
         public int AntiInterruptPriority { get; }
-        public bool Bufferable => true;
+        public bool Bufferable => false;
         public bool BlocksMove => false;
         public bool BlocksRotate => false;
 

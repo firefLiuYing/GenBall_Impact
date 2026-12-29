@@ -44,6 +44,13 @@ namespace GenBall.BattleSystem.Executors
 
         public void Dash(DashCommand cmd)
         {
+            // The dispatcher sends a zero dash when a higher priority action interrupts.
+            if (cmd.Speed <= 0 || cmd.Direction == Vector3.zero)
+            {
+                if (IsDashing) StopDash();
+                return;
+            }
+
             // Cancel active jump
             _jumpExecutor?.Cancel();
 
@@ -76,31 +83,18 @@ namespace GenBall.BattleSystem.Executors
                 vel.y = 0f;
                 _mover.SetVelocity(vel);
             }
-            else if (elapsed < _invincibleTime + _endingTime)
-            {
-                // Ending phase: stop movement (recovery), still invincible has ended
-                var vel = _mover.Velocity;
-                vel.x = 0f;
-                vel.z = 0f;
-                vel.y = 0f;
-                _mover.SetVelocity(vel);
-            }
             else
             {
-                // Dash complete
-                IsDashing = false;
-
-                var damageReceiver = _entity.Get<DamageReceiverComponent>();
-                if (damageReceiver != null)
-                    damageReceiver.IsInvincible = false;
-
-                // Don't zero y — let gravity take over if airborne.
-                // Only zero x/z (dash movement stops).
-                var currentVel = _mover.Velocity;
-                currentVel.x = 0f;
-                currentVel.z = 0f;
-                _mover.SetVelocity(currentVel);
+                StopDash(recovering: elapsed < _invincibleTime + _endingTime);
             }
+        }
+
+        private void StopDash(bool recovering = false)
+        {
+            IsDashing = recovering;
+            var receiver = _entity.Get<DamageReceiverComponent>();
+            if (receiver != null) receiver.IsInvincible = false;
+            _mover.SetVelocity(Vector3.zero);
         }
     }
 }

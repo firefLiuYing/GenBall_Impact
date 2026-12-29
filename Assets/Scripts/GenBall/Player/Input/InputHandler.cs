@@ -10,7 +10,15 @@ namespace GenBall.Player.Input
     public class InputHandler : MonoBehaviour
     {
         [SerializeField] private float jumpBufferedTime = 0.01f;
-        public Vector3 MoveDirection{get; private set;}
+        public Vector3 MoveDirection
+        {
+            get
+            {
+                var camera = _cameraSystem?.MainCamera;
+                var forward = camera ? Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized : Vector3.forward;
+                return forward * _moveInput.y + Vector3.Cross(Vector3.up, forward) * _moveInput.x;
+            }
+        }
         public Vector2 ViewDelta { get; private set; }
         public bool IsJumpPressed{get; private set;}
         public float JumpHoldTime{get; private set;}
@@ -26,6 +34,15 @@ namespace GenBall.Player.Input
         public event Action<ButtonState> OnSwitchWeapon;
         public event Action<ButtonState> OnAbilitySecondary;
         public event Action<ButtonState> OnAbilityWheel;
+        public event Action<BattleSystem.AbilityWeapon.AbilityWeaponId> OnAbilitySelect;
+
+        private void Update()
+        {
+            var keys = Keyboard.current;
+            if (keys == null || Time.timeScale == 0) return;
+            if (keys.digit2Key.wasPressedThisFrame) OnAbilitySelect?.Invoke(BattleSystem.AbilityWeapon.AbilityWeaponId.Grapple);
+            else if (keys.digit3Key.wasPressedThisFrame) OnAbilitySelect?.Invoke(BattleSystem.AbilityWeapon.AbilityWeaponId.Path);
+        }
         public bool IsAbilitySecondaryPressed { get; set; }
         public bool IsAbilityWheelPressed { get; set; }
 
@@ -166,11 +183,6 @@ namespace GenBall.Player.Input
             {
                 JumpHoldTime+=Time.fixedDeltaTime;
             }
-            // Convert local input to world-space direction relative to camera facing
-            var mainCamera = _cameraSystem?.MainCamera;
-            var camForward = mainCamera != null ? mainCamera.transform.forward : Vector3.forward;
-            var forward = new Vector3(camForward.x, 0, camForward.z).normalized;
-            MoveDirection = new Vector3(_moveInput.x*forward.z+_moveInput.y*forward.x,0,-_moveInput.x*forward.x+_moveInput.y*forward.z).normalized;
         }
 
         public bool ConsumeBufferedJump()

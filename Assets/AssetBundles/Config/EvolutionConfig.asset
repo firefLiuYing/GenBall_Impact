@@ -15,13 +15,18 @@ MonoBehaviour:
   stageConfigs:
   - weaponId: 0
     displayName: 矿工手枪
-    maxLoad: 7
+    maxLoad: 3
     needKillPoints: 0
   - weaponId: 1
     displayName: 连射步枪
-    maxLoad: 15
+    maxLoad: 3
     needKillPoints: 30
   - weaponId: 2
     displayName: 脉冲机炮
-    maxLoad: 25
+    maxLoad: 3
     needKillPoints: 80
+  shotgun:
+    weaponId: 3
+    displayName: 集束霰弹枪
+    maxLoad: 3
+    needKillPoints: 30

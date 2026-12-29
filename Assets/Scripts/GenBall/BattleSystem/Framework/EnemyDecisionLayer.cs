@@ -2,6 +2,7 @@ using GenBall.BattleSystem.Command;
 using GenBall.BattleSystem.Framework.AI;
 using UnityEngine;
 using GenBall.Enemy.AI;
+using GenBall.Enemy;
 using GenBall.Enemy.Detect;
 using GenBall.BattleSystem.Executors;
 using GenBall.Framework.Entity;
@@ -70,6 +71,7 @@ namespace GenBall.BattleSystem.Framework
         /// </summary>
         public void MakeDecision(float deltaTime)
         {
+            if (_entity && (!_entity.isActiveAndEnabled || _entity.Get<OrbisControl>()?.Controlled == true)) return;
             if (_fsm != null && !_fsm.IsDestroyed)
             {
                 _fsm.FixedUpdate(deltaTime);

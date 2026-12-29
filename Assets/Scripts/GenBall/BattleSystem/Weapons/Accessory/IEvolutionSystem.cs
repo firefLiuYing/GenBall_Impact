@@ -4,11 +4,14 @@ namespace GenBall.BattleSystem.Weapons.Accessory
 {
     public interface IEvolutionSystem : ISystem
     {
+        EvolutionConfig Config { get; }
+        WeaponId SecondWeapon { get; set; }
         int MaxEvolutionLevel { get; }
         int CurrentEvolutionLevel { get; set; }
         int KillPoints { get; }
         void ResetProgress();
         bool CanEvolve { get; }
+        EvolutionStageConfig Stage(int level);
         EvolutionStageConfig CurrentStage { get; }
         EvolutionStageConfig NextStage { get; }
         EquipInfo GetEquipInfo(int level);

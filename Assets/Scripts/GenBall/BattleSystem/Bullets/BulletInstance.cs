@@ -29,6 +29,9 @@ namespace GenBall.BattleSystem.Bullets
         // ── Config & params ──
         public BulletConfigEntry Config { get; private set; }
         public GameObject Source { get; private set; }
+        public bool Incendiary { get; private set; }
+        // Distinct from collider detection: one entity may have multiple hurtboxes.
+        internal readonly HashSet<int> DamagedEntities = new();
         public int FinalDamage { get; private set; }
         public float FinalSpeed { get; private set; }
         public float FinalRadius { get; private set; }
@@ -68,6 +71,8 @@ namespace GenBall.BattleSystem.Bullets
             Scene = visual ? visual.gameObject.scene : SceneManager.GetActiveScene();
             Config = config;
             Source = fireParams.Source;
+            Incendiary = fireParams.Incendiary;
+            DamagedEntities.Clear();
             Position = fireParams.LogicOrigin;
             Direction = fireParams.Direction;
             Velocity = fireParams.Direction * fireParams.FinalSpeed;
@@ -199,6 +204,8 @@ namespace GenBall.BattleSystem.Bullets
 
             // Clear references
             Source = null;
+            Incendiary = false;
+            DamagedEntities.Clear();
             Config = null;
             Detection = null;
             HitBehaviors = null;

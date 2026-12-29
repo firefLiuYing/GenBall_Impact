@@ -10,19 +10,21 @@ namespace GenBall.UI
     /// </summary>
     public class InGameUIBusinessLogic : BusinessLogicBase
     {
-        private bool _mainHudOpened;
+        private MainHudFormLogic _hud;
 
         protected override void OnCreateInternal()
         {
             CEventRouter.Instance.Subscribe((int)GlobalEventId.WheelOpened, OnWheelOpened);
             CEventRouter.Instance.Subscribe((int)GlobalEventId.InGameUIReady, OnInGameUIReady);
+            CEventRouter.Instance.Subscribe((int)GlobalEventId.StartFormBegin, CloseHud);
         }
 
         protected override void OnDestroyInternal()
         {
             CEventRouter.Instance.Unsubscribe((int)GlobalEventId.WheelOpened, OnWheelOpened);
             CEventRouter.Instance.Unsubscribe((int)GlobalEventId.InGameUIReady, OnInGameUIReady);
-            _mainHudOpened = false;
+            CEventRouter.Instance.Unsubscribe((int)GlobalEventId.StartFormBegin, CloseHud);
+            CloseHud();
             base.OnDestroyInternal();
         }
 
@@ -33,11 +35,13 @@ namespace GenBall.UI
 
         private void OnInGameUIReady()
         {
-            if (!_mainHudOpened)
-            {
-                MainHudFormLogic.Open();
-                _mainHudOpened = true;
-            }
+            _hud ??= MainHudFormLogic.Open();
+        }
+
+        private void CloseHud()
+        {
+            _hud?.CloseForm();
+            _hud = null;
         }
     }
 }

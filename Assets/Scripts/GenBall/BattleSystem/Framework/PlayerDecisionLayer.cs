@@ -1,3 +1,4 @@
+using GenBall.BattleSystem.AbilityWeapon;
 using System;
 using GenBall.BattleSystem.Character;
 using GenBall.BattleSystem.Command;
@@ -25,8 +26,8 @@ namespace GenBall.BattleSystem.Framework
         private readonly IPlayerInputEvents _input;
         private CommandDispatcherComponent _dispatcher;
 
-        private const float DashCooldown = 0.5f;
-        private const float DashSpeed = 10f;
+        private readonly float _dashCooldown;
+        private readonly float _dashSpeed;
         private float _dashCooldownTimer;
 
         public CommandDispatcherComponent Dispatcher { get; set; }
@@ -35,12 +36,18 @@ namespace GenBall.BattleSystem.Framework
         /// True while the player is in an interaction mode (e.g., bonfire UI).
         /// When locked, all input handlers and LogicUpdate are short-circuited.
         /// </summary>
-        public bool IsInputLocked { get; private set; }
+        public bool MenuLocked { get; private set; }
+        public bool IsInputLocked => MenuLocked || _entity?.Get<GenBall.Enemy.PlayerRestraint>()?.Forced == true;
+        public IAbilityWeaponSystem Abilities { get; set; }
+        public bool AbilitiesEnabled { get; set; } = true;
+        public bool WaitForFireRelease { get; set; }
 
-        public PlayerDecisionLayer(BattleEntity entity, IPlayerInputEvents inputEvents)
+        public PlayerDecisionLayer(BattleEntity entity, IPlayerInputEvents inputEvents, PlayerConfig config = null)
         {
             _entity = entity;
             _input = inputEvents;
+            _dashCooldown = config != null ? config.dashCountdownTime : .5f;
+            _dashSpeed = config != null ? config.dashSpeed : 10f;
 
             // Subscribe to discrete input events
             if (_input != null)
@@ -54,6 +61,7 @@ namespace GenBall.BattleSystem.Framework
                 _input.OnScroll += HandleScroll;
                 _input.OnAbilitySecondary += HandleAbilitySecondary;
                 _input.OnAbilityWheel += HandleAbilityWheel;
+                _input.OnAbilitySelect += SelectAbility;
             }
 
             // Subscribe to input lock events from CEventRouter
@@ -77,6 +85,7 @@ namespace GenBall.BattleSystem.Framework
                 _input.OnScroll -= HandleScroll;
                 _input.OnAbilitySecondary -= HandleAbilitySecondary;
                 _input.OnAbilityWheel -= HandleAbilityWheel;
+                _input.OnAbilitySelect -= SelectAbility;
             }
             CEventRouter.Instance.Unsubscribe((int)GlobalEventId.InputLocked, OnInputLocked);
             CEventRouter.Instance.Unsubscribe((int)GlobalEventId.InputUnlocked, OnInputUnlocked);
@@ -84,10 +93,10 @@ namespace GenBall.BattleSystem.Framework
 
         private void OnInputLocked()
         {
-            IsInputLocked = true;
+            MenuLocked = true;
             _entity?.Get<WeaponAttackExecutor>()?.Cancel();
         }
-        private void OnInputUnlocked() => IsInputLocked = false;
+        private void OnInputUnlocked() => MenuLocked = false;
 
         // ================================================================
         // Continuous inputs (polled each frame)
@@ -103,7 +112,9 @@ namespace GenBall.BattleSystem.Framework
             // Continuous commands every frame
             if (_input != null)
             {
-                _dispatcher.Issue(new MoveCommand(_input.MoveDirection));
+                // Even a zero movement command would overwrite the dash velocity.
+                if (_dispatcher.ActiveCommand is not DashCommand && !BeingPulled)
+                    _dispatcher.Issue(new MoveCommand(Path?.Modify(_entity.transform.position, _input.MoveDirection) ?? _input.MoveDirection));
 
                 // Suppress Rotate when ability wheel is open
                 var wheel = _entity?.Get<IWheel>();
@@ -140,13 +151,13 @@ namespace GenBall.BattleSystem.Framework
                 case ButtonState.Down:
                     if (IsOnGround())
                     {
-                        _dispatcher.Issue(new JumpCommand(JumpPhase.Start));
+                        _dispatcher.IssuePlayerJump(JumpPhase.Start);
                     }
                     break;
 
                 case ButtonState.Up:
                     // Issue cancel to cut jump short (variable height)
-                    _dispatcher.Issue(new JumpCommand(JumpPhase.Cancel));
+                    _dispatcher.IssuePlayerJump(JumpPhase.Cancel);
                     break;
             }
         }
@@ -156,17 +167,25 @@ namespace GenBall.BattleSystem.Framework
             if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null || state != ButtonState.Down) return;
-            if (_dashCooldownTimer > 0f) return;
+            if (_dashCooldownTimer > 0f || Abilities?.IsSwitching == true ||
+                _entity?.Get<WeaponAttackExecutor>()?.IsSwitching == true) return;
 
             var dir = _input.MoveDirection.normalized;
-            if (dir == Vector3.zero) dir = Vector3.forward;
+            if (dir == Vector3.zero)
+            {
+                var facing = Camera.main ? Camera.main.transform.forward : Vector3.forward;
+                dir = Vector3.ProjectOnPlane(facing, Vector3.up).normalized;
+                if (dir == Vector3.zero) dir = Vector3.forward;
+            }
 
-            _dispatcher.Issue(new DashCommand(dir, DashSpeed));
-            _dashCooldownTimer = DashCooldown;
+            _dispatcher.Issue(new DashCommand(dir, _dashSpeed));
+            if (_dispatcher.ActiveCommand is DashCommand) _dashCooldownTimer = _dashCooldown;
         }
 
         private void HandleFire(ButtonState state)
         {
+            if (state == ButtonState.Up) WaitForFireRelease = false;
+            if (WaitForFireRelease || Abilities?.IsSwitching == true) return;
             if (IsInputLocked) return;
             ResolveDispatcher();
             if (_dispatcher == null) return;
@@ -175,7 +194,7 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleReload(ButtonState state)
         {
-            if (IsInputLocked) return;
+            if (IsInputLocked || Abilities?.IsSwitching == true || Abilities?.IsAnyActive == true) return;
             ResolveDispatcher();
             if (_dispatcher == null || state != ButtonState.Down) return;
             _dispatcher.Issue(new ReloadCommand());
@@ -183,7 +202,7 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleSwitchWeapon(ButtonState state)
         {
-            if (IsInputLocked) return;
+            if (IsInputLocked || Abilities?.IsSwitching == true || Abilities?.IsAnyActive == true) return;
             ResolveDispatcher();
             if (_dispatcher == null || state != ButtonState.Down) return;
             if (_entity?.Get<WeaponAttackExecutor>()?.CanSwitch == false) return;
@@ -209,17 +228,39 @@ namespace GenBall.BattleSystem.Framework
 
         private void HandleAbilitySecondary(ButtonState state)
         {
-            if (IsInputLocked) return;
+            if (IsInputLocked || !AbilitiesEnabled) return;
             ResolveDispatcher();
             if (_dispatcher == null) return;
-            _dispatcher.Issue(new AbilitySecondaryCommand(state));
+            if (Abilities == null || (Abilities.IsAnyActive && !Abilities.IsSwitching))
+                _dispatcher.Issue(new AbilitySecondaryCommand(state));
+        }
+
+        internal PathGun Path { get; set; }
+        internal bool BeingPulled { get; set; }
+
+        private void SelectAbility(AbilityWeaponId id)
+        {
+            if (IsInputLocked || !AbilitiesEnabled || Abilities == null || Abilities.IsSwitching) return;
+            ResolveDispatcher();
+            if (_dispatcher == null || _dispatcher.ActiveCommand is DashCommand or StunCommand) return;
+            if (Abilities.ActiveWeaponId == id) Abilities.DeactivateWeapon();
+            else Abilities.ActivateWeapon(id);
         }
 
         private void HandleAbilityWheel(ButtonState state)
         {
-            if (IsInputLocked) return;
+            if (IsInputLocked || !AbilitiesEnabled) return;
             ResolveDispatcher();
-            if (_dispatcher == null) return;
+            if (_dispatcher == null || _dispatcher.ActiveCommand is DashCommand or StunCommand) return;
+
+            // Tab returns any equipped ability or equips the stack gun.
+            if (Abilities != null)
+            {
+                if (state != ButtonState.Down || Abilities.IsSwitching) return;
+                if (Abilities.IsAnyActive) Abilities.DeactivateWeapon();
+                else Abilities.ActivateWeapon(AbilityWeaponId.StackGun);
+                return;
+            }
 
             if (state == ButtonState.Down)
             {

@@ -1,4 +1,4 @@
-using System;
+using GenBall.BattleSystem;
 using GenBall.BattleSystem.Framework;
 using GenBall.Event;
 using UnityEngine;
@@ -11,70 +11,42 @@ namespace GenBall.CombatState
     {
         private float _lastCombatTime;
         private bool _wasInCombat;
-        private bool _unsubscribed;
-        private BattleEntity _playerEntity;
-        private EventDispatcherComponent _playerEventDispatcher;
+        private bool _encounter;
+        private EventDispatcherComponent _events;
 
-        private Action _onPlayerHealthChanged;
-        private Action _onEnemyDeath;
-
-        public bool IsInCombat => Time.time - _lastCombatTime < CombatTimeoutSeconds;
+        public bool IsInCombat => _encounter || Time.time - _lastCombatTime < CombatTimeoutSeconds;
         public float CombatTimeoutSeconds { get; set; } = 5f;
         public SystemScope LogicUpdateScope => SystemScope.Game;
 
-        public void Init()
-        {
-        }
-
-        public void UnInit()
-        {
-            if (_unsubscribed) return;
-            _unsubscribed = true;
-
-            if (_playerEventDispatcher != null && _onPlayerHealthChanged != null)
-            {
-                _playerEventDispatcher.Unsubscribe((int)EntityEventId.HealthChanged, _onPlayerHealthChanged);
-            }
-
-            if (_onEnemyDeath != null)
-            {
-                CEventRouter.Instance.Unsubscribe((int)GlobalEventId.EnemyDeath, _onEnemyDeath);
-            }
-        }
+        public void Init() { }
+        public void UnInit() => BindPlayer(null);
 
         public void BindPlayer(BattleEntity player)
         {
-            _playerEntity = player;
-            _playerEventDispatcher = player?.Get<EventDispatcherComponent>();
+            _events?.Unsubscribe<HealthChangedEventData>((int)EntityEventId.HealthChanged, OnHealth);
+            _events = player ? player.Get<EventDispatcherComponent>() : null;
+            _events?.Subscribe<HealthChangedEventData>((int)EntityEventId.HealthChanged, OnHealth);
+            _encounter = _wasInCombat = false;
+            _lastCombatTime = float.NegativeInfinity;
+        }
 
-            _onPlayerHealthChanged = () =>
-            {
-                _lastCombatTime = Time.time;
-            };
+        private void OnHealth(HealthChangedEventData change)
+        {
+            if (change.DamageSource) _lastCombatTime = Time.time;
+        }
 
-            _onEnemyDeath = () =>
-            {
-                _lastCombatTime = Time.time;
-            };
-
-            _playerEventDispatcher?.Subscribe((int)EntityEventId.HealthChanged, _onPlayerHealthChanged);
-            CEventRouter.Instance.Subscribe((int)GlobalEventId.EnemyDeath, _onEnemyDeath);
-
-            _lastCombatTime = Time.time;
-            _wasInCombat = true;
+        public void SetEncounter(bool active)
+        {
+            _encounter = active;
+            if (!active) _lastCombatTime = float.NegativeInfinity;
+            LogicUpdate(0);
         }
 
         public void LogicUpdate(float deltaTime)
         {
-            var isInCombatNow = IsInCombat;
-            if (_wasInCombat != isInCombatNow)
-            {
-                _wasInCombat = isInCombatNow;
-                if (!isInCombatNow)
-                {
-                    CEventRouter.Instance.FireNow((int)GlobalEventId.CombatStateChanged);
-                }
-            }
+            bool combat = IsInCombat;
+            if (_wasInCombat && !combat) CEventRouter.Instance.FireNow((int)GlobalEventId.CombatStateChanged);
+            _wasInCombat = combat;
         }
     }
 }

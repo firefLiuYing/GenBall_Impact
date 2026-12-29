@@ -21,8 +21,9 @@ namespace GenBall.BattleSystem.Bullets
         /// <summary>Initial direction for both logic and visual.</summary>
         public Vector3 Direction;
 
-        /// <summary>The GameObject that fired this bullet (player weapon, enemy, etc.). Can be null.</summary>
+        /// <summary>Credit the shooter even if the firing weapon is replaced in flight.</summary>
         public GameObject Source;
+        public bool Incendiary;
 
         // ── Buff-modified override values ──
         // These are computed by WeaponFireExecutor from weapon.Stats (which includes Buff modifiers).

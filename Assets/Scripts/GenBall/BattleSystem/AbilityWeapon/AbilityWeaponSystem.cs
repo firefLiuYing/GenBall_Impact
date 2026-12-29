@@ -4,6 +4,7 @@ using GenBall.BattleSystem.AbilityWeapon.StackGun;
 using GenBall.BattleSystem.Command;
 using GenBall.BattleSystem.Framework;
 using GenBall.Event;
+using GenBall.CombatState;
 using GenBall.BattleSystem.Executors;
 using UnityEngine;
 using Yueyn.Event;
@@ -33,6 +34,7 @@ namespace GenBall.BattleSystem.AbilityWeapon
         private readonly Dictionary<AbilityWeaponId, IAbilityWeapon> _weapons = new();
         private AbilityWeaponId? _activeWeaponId;
         private AbilityWeaponId? _pendingWeaponId;
+        private AbilityWeaponId? _next;
         private IAbilityWeapon _activeWeapon;
         private readonly CooldownTracker _cooldownTracker = new();
 
@@ -41,6 +43,11 @@ namespace GenBall.BattleSystem.AbilityWeapon
         // ── Event subscriptions ──
         private Action _onCombatStateChanged;
 
+        private readonly StackGunAbility _stack = new();
+        public string AbilityHint => _activeWeapon is FieldAbility field ? field.Hint : _stack.Hint;
+        public int CapturedCount => _stack.Count;
+        public int Capacity => _stack.Capacity;
+        public bool IsSwitching => _state == State.Hiding || _state == State.Showing;
         public bool IsAnyActive => _state == State.AbilityActive;
         public AbilityWeaponId? ActiveWeaponId => _activeWeaponId;
 
@@ -61,7 +68,9 @@ namespace GenBall.BattleSystem.AbilityWeapon
 
         public void Init()
         {
-            _weapons[AbilityWeaponId.StackGun] = new StackGunAbility();
+            _weapons[_stack.Config.Id] = _stack;
+            _weapons[AbilityWeaponId.Grapple] = new GrappleGun();
+            _weapons[AbilityWeaponId.Path] = new PathGun();
             _abilityExecutor = new AbilityWeaponExecutor();
 
             _onCombatStateChanged = () => _cooldownTracker.ResetAll();
@@ -70,6 +79,7 @@ namespace GenBall.BattleSystem.AbilityWeapon
 
         public void UnInit()
         {
+            _activeWeapon?.Deactivate();
             if (_onCombatStateChanged != null)
             {
                 CEventRouter.Instance.Unsubscribe((int)GlobalEventId.CombatStateChanged, _onCombatStateChanged);
@@ -83,8 +93,14 @@ namespace GenBall.BattleSystem.AbilityWeapon
 
         public void BindPlayer(BattleEntity playerEntity, object weaponAttackExecutor, object visibilityExecutor)
         {
+            _activeWeapon?.Deactivate();
+            _activeWeapon = null;
+            _activeWeaponId = _pendingWeaponId = _next = null;
+            _abilityExecutor.SetActiveWeapon(null);
+            _cooldownTracker.ResetAll();
+            _state = State.Idle;
             _playerEntity = playerEntity;
-            _dispatcher = playerEntity?.Get<CommandDispatcherComponent>();
+            _dispatcher = playerEntity ? playerEntity.Get<CommandDispatcherComponent>() : null;
             _weaponAttackExecutor = weaponAttackExecutor;
             _visibilityExecutor = visibilityExecutor;
         }
@@ -111,24 +127,35 @@ namespace GenBall.BattleSystem.AbilityWeapon
 
         public void ActivateWeapon(AbilityWeaponId weaponId)
         {
-            if (_cooldownTracker.HasCooldown(weaponId)) return;
+            if (!_playerEntity || _cooldownTracker.HasCooldown(weaponId)) return;
+            if (_weaponAttackExecutor is WeaponAttackExecutor gun && gun.IsSwitching) return;
             if (!_weapons.TryGetValue(weaponId, out var weapon)) return;
+            if (IsAnyActive && _activeWeaponId != weaponId)
+            {
+                _next = weaponId;
+                DeactivateWeapon();
+                return;
+            }
+            if (_state != State.Idle) return;
 
+            _dispatcher?.Issue(new WeaponVisibilityCommand(false));
+            if (!IsVisibilityTransitioning()) return;
             _pendingWeaponId = weaponId;
             _activeWeapon = weapon;
 
-            _dispatcher?.Issue(new WeaponVisibilityCommand(false));
             _state = State.Hiding;
         }
 
         public void DeactivateWeapon()
         {
+            if (_state != State.AbilityActive) return;
             if (_activeWeapon != null)
             {
                 _activeWeapon.Deactivate();
 
                 var config = _activeWeapon.Config;
-                if (config != null && config.CooldownSeconds > 0f)
+                if (config != null && config.CooldownSeconds > 0f &&
+                    SystemRepository.Instance.GetSystem<ICombatStateSystem>()?.IsInCombat == true)
                 {
                     _cooldownTracker.StartCooldown(config.Id, config.CooldownSeconds);
                     CEventRouter.Instance.FireNow((int)GlobalEventId.AbilityCooldownChanged, config.Id);
@@ -142,7 +169,8 @@ namespace GenBall.BattleSystem.AbilityWeapon
                 _dispatcher?.RegisterExecutor<AttackCommand>(_weaponAttackExecutor);
             }
 
-            _dispatcher?.Issue(new WeaponVisibilityCommand(true));
+            // Returning the gun must succeed even if the player started a dash.
+            (_visibilityExecutor as IWeaponVisibility)?.Execute(new WeaponVisibilityCommand(true));
             _state = State.Showing;
 
             CEventRouter.Instance.FireNow((int)GlobalEventId.AbilityWeaponDeactivated);
@@ -154,6 +182,7 @@ namespace GenBall.BattleSystem.AbilityWeapon
 
         public void LogicUpdate(float deltaTime)
         {
+            if (!_playerEntity) return;
             switch (_state)
             {
                 case State.Hiding:
@@ -193,6 +222,10 @@ namespace GenBall.BattleSystem.AbilityWeapon
                         _activeWeaponId = null;
                         _abilityExecutor.SetActiveWeapon(null);
                         _state = State.Idle;
+                        var next = _next;
+                        _next = null;
+                        if (next.HasValue && _playerEntity.Get<PlayerDecisionLayer>()?.IsInputLocked == false)
+                            ActivateWeapon(next.Value);
                     }
                     break;
             }
